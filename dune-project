@@ -9,6 +9,5 @@
  (depends
    (ocaml (>= 5.0))
    (dune (>= 3.16))
-   (base (>= v0.17))
-   (stdio (>= v0.17))
-   (ppx_inline_test :with-test)))
+    (base (>= v0.17))
+    (stdio (>= v0.17))))
