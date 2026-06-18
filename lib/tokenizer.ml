@@ -1,0 +1,59 @@
+open! Base
+
+type token =
+  | Tok_reserved of string * int
+  | Tok_num of int * int
+  | Tok_eof of int
+
+exception Error of int * string
+
+let tokenize (input : string) : token list =
+  let len = String.length input in
+  let rec go pos tokens =
+    if pos >= len then List.rev (Tok_eof len :: tokens)
+    else
+      let c = input.[pos] in
+      if Char.is_whitespace c then go (pos + 1) tokens
+      else if String.mem "+-*/()" c then
+        go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
+      else if String.mem "<>!=" c then
+        if pos + 1 < len && Char.(input.[pos + 1] = '=') then
+          let op = String.sub input ~pos ~len:2 in
+          go (pos + 2) (Tok_reserved (op, pos) :: tokens)
+        else if Char.(c = '!' || c = '=') then
+          raise (Error (pos, Printf.sprintf "unexpected character: '%c'" c))
+        else
+          go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
+      else if Char.is_digit c then
+        let start = pos in
+        let rec scan p =
+          if p < len && Char.is_digit input.[p] then scan (p + 1) else p
+        in
+        let end_ = scan (pos + 1) in
+        let n = Int.of_string (String.sub input ~pos:start ~len:(end_ - start)) in
+        go end_ (Tok_num (n, start) :: tokens)
+      else
+        raise (Error (pos, Printf.sprintf "unexpected character: '%c'" c))
+  in
+  go 0 []
+
+let consume (tok : token list ref) (op : string) : bool =
+  match !tok with
+  | Tok_reserved (s, _) :: rest when String.(s = op) -> tok := rest; true
+  | _ -> false
+
+let expect (tok : token list ref) (op : string) : unit =
+  if not (consume tok op) then
+    match !tok with
+    | Tok_reserved (_, pos) :: _ ->
+      raise (Error (pos, Printf.sprintf "'%s' expected" op))
+    | _ ->
+      let pos = match !tok with Tok_eof len :: _ -> len | _ -> 0 in
+      raise (Error (pos, Printf.sprintf "'%s' expected" op))
+
+let expect_number (tok : token list ref) : int =
+  match !tok with
+  | Tok_num (n, _) :: rest -> tok := rest; n
+  | Tok_reserved (_, pos) :: _ -> raise (Error (pos, "number expected"))
+  | Tok_eof len :: _ -> raise (Error (len, "number expected"))
+  | [] -> raise (Error (0, "number expected"))
