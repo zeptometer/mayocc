@@ -77,11 +77,15 @@ let parse (tokens : token list) : node =
     loop (mul ())
   and mul () =
     let rec loop node =
-      if consume tok '*' then loop (Nd_mul (node, primary ()))
-      else if consume tok '/' then loop (Nd_div (node, primary ()))
+      if consume tok '*' then loop (Nd_mul (node, unary ()))
+      else if consume tok '/' then loop (Nd_div (node, unary ()))
       else node
     in
-    loop (primary ())
+    loop (unary ())
+  and unary () =
+    if consume tok '+' then unary ()
+    else if consume tok '-' then Nd_sub (Nd_num 0, unary ())
+    else primary ()
   and primary () =
     if consume tok '(' then
       let node = expr () in

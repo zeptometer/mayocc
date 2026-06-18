@@ -34,6 +34,31 @@ Compile expressions, assemble and run
   $ ./tmp
   [4]
 
+  $ mayocc '+5' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [5]
+
+  $ mayocc '- -5' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [5]
+
+  $ mayocc '--10' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [10]
+
+  $ mayocc '-5+10' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [5]
+
+  $ mayocc '- -3+4' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [7]
+
 Error handling
   $ mayocc
   Usage: mayocc <expression>
