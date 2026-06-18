@@ -181,7 +181,13 @@ let compile (input : string) : string =
   let body = gen ast in
   String.concat ~sep:"\n"
     (List.concat
-       [ [ ".intel_syntax noprefix"; ".globl main"; ""; "main:" ]
+       [ [ ".intel_syntax noprefix"
+         ; ".globl main"
+         ; ""
+         ; "main:" ]
        ; body
-       ; [ "        pop rax"; "        ret"; "" ]
+       ; [ "        pop rax"
+         ; "        ret"
+         ; ".section .note.GNU-stack,\"\",@progbits"
+         ; "" ]
        ])
