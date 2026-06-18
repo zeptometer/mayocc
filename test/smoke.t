@@ -19,6 +19,21 @@ Compile expressions, assemble and run
   $ ./tmp
   [41]
 
+  $ mayocc '5+6*7' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [47]
+
+  $ mayocc '5*(9-6)' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [15]
+
+  $ mayocc '(3+5)/2' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [4]
+
 Error handling
   $ mayocc
   Usage: mayocc <expression>
