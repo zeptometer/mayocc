@@ -6,7 +6,7 @@ open! Stdio
 (* ------------------------------------------------------------------ *)
 
 type token =
-  | Tok_reserved of char * int
+  | Tok_reserved of string * int
   | Tok_num of int * int
   | Tok_eof of int
 
@@ -19,8 +19,16 @@ let tokenize (input : string) : token list =
     else
       let c = input.[pos] in
       if Char.is_whitespace c then go (pos + 1) tokens
-      else if Char.(c = '+' || c = '-' || c = '*' || c = '/' || c = '(' || c = ')') then
-        go (pos + 1) (Tok_reserved (c, pos) :: tokens)
+      else if String.mem "+-*/()" c then
+        go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
+      else if String.mem "<>!=" c then
+        if pos + 1 < len && Char.(input.[pos + 1] = '=') then
+          let op = String.sub input ~pos ~len:2 in
+          go (pos + 2) (Tok_reserved (op, pos) :: tokens)
+        else if Char.(c = '!' || c = '=') then
+          raise (Error (pos, Printf.sprintf "unexpected character: '%c'" c))
+        else
+          go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
       else if Char.is_digit c then
         let start = pos in
         let rec scan p =
@@ -34,19 +42,19 @@ let tokenize (input : string) : token list =
   in
   go 0 []
 
-let consume (tok : token list ref) (op : char) : bool =
+let consume (tok : token list ref) (op : string) : bool =
   match !tok with
-  | Tok_reserved (c, _) :: rest when Char.(c = op) -> tok := rest; true
+  | Tok_reserved (s, _) :: rest when String.(s = op) -> tok := rest; true
   | _ -> false
 
-let expect (tok : token list ref) (op : char) : unit =
+let expect (tok : token list ref) (op : string) : unit =
   if not (consume tok op) then
     match !tok with
     | Tok_reserved (_, pos) :: _ ->
-      raise (Error (pos, Printf.sprintf "'%c' expected" op))
+      raise (Error (pos, Printf.sprintf "'%s' expected" op))
     | _ ->
       let pos = match !tok with Tok_eof len :: _ -> len | _ -> 0 in
-      raise (Error (pos, Printf.sprintf "'%c' expected" op))
+      raise (Error (pos, Printf.sprintf "'%s' expected" op))
 
 let expect_number (tok : token list ref) : int =
   match !tok with
@@ -65,31 +73,54 @@ type node =
   | Nd_sub of node * node
   | Nd_mul of node * node
   | Nd_div of node * node
+  | Nd_eq of node * node
+  | Nd_ne of node * node
+  | Nd_lt of node * node
+  | Nd_le of node * node
+  | Nd_gt of node * node
+  | Nd_ge of node * node
 
 let parse (tokens : token list) : node =
   let tok = ref tokens in
-  let rec expr () =
+  let rec expr () = equality ()
+  and equality () =
     let rec loop node =
-      if consume tok '+' then loop (Nd_add (node, mul ()))
-      else if consume tok '-' then loop (Nd_sub (node, mul ()))
+      if consume tok "==" then loop (Nd_eq (node, relational ()))
+      else if consume tok "!=" then loop (Nd_ne (node, relational ()))
+      else node
+    in
+    loop (relational ())
+  and relational () =
+    let rec loop node =
+      if consume tok "<" then loop (Nd_lt (node, add ()))
+      else if consume tok "<=" then loop (Nd_le (node, add ()))
+      else if consume tok ">" then loop (Nd_gt (node, add ()))
+      else if consume tok ">=" then loop (Nd_ge (node, add ()))
+      else node
+    in
+    loop (add ())
+  and add () =
+    let rec loop node =
+      if consume tok "+" then loop (Nd_add (node, mul ()))
+      else if consume tok "-" then loop (Nd_sub (node, mul ()))
       else node
     in
     loop (mul ())
   and mul () =
     let rec loop node =
-      if consume tok '*' then loop (Nd_mul (node, unary ()))
-      else if consume tok '/' then loop (Nd_div (node, unary ()))
+      if consume tok "*" then loop (Nd_mul (node, unary ()))
+      else if consume tok "/" then loop (Nd_div (node, unary ()))
       else node
     in
     loop (unary ())
   and unary () =
-    if consume tok '+' then unary ()
-    else if consume tok '-' then Nd_sub (Nd_num 0, unary ())
+    if consume tok "+" then unary ()
+    else if consume tok "-" then Nd_sub (Nd_num 0, unary ())
     else primary ()
   and primary () =
-    if consume tok '(' then
+    if consume tok "(" then
       let node = expr () in
-      expect tok ')';
+      expect tok ")";
       node
     else
       Nd_num (expect_number tok)
@@ -100,38 +131,36 @@ let parse (tokens : token list) : node =
 (*  Code generator                                                    *)
 (* ------------------------------------------------------------------ *)
 
+let cmp_gen (cc : string) : string list =
+  [ "        pop rdi"
+  ; "        pop rax"
+  ; "        cmp rax, rdi"
+  ; Printf.sprintf "        set%s al" cc
+  ; "        movzb rax, al"
+  ; "        push rax"
+  ]
+
 let rec gen = function
   | Nd_num n ->
     [Printf.sprintf "        push %d" n]
   | Nd_add (l, r) ->
     gen l @ gen r
-    @ [ "        pop rdi"
-      ; "        pop rax"
-      ; "        add rax, rdi"
-      ; "        push rax"
-      ]
+    @ [ "        pop rdi"; "        pop rax"; "        add rax, rdi"; "        push rax" ]
   | Nd_sub (l, r) ->
     gen l @ gen r
-    @ [ "        pop rdi"
-      ; "        pop rax"
-      ; "        sub rax, rdi"
-      ; "        push rax"
-      ]
+    @ [ "        pop rdi"; "        pop rax"; "        sub rax, rdi"; "        push rax" ]
   | Nd_mul (l, r) ->
     gen l @ gen r
-    @ [ "        pop rdi"
-      ; "        pop rax"
-      ; "        imul rax, rdi"
-      ; "        push rax"
-      ]
+    @ [ "        pop rdi"; "        pop rax"; "        imul rax, rdi"; "        push rax" ]
   | Nd_div (l, r) ->
     gen l @ gen r
-    @ [ "        pop rdi"
-      ; "        pop rax"
-      ; "        cqo"
-      ; "        idiv rdi"
-      ; "        push rax"
-      ]
+    @ [ "        pop rdi"; "        pop rax"; "        cqo"; "        idiv rdi"; "        push rax" ]
+  | Nd_eq (l, r) -> gen l @ gen r @ cmp_gen "e"
+  | Nd_ne (l, r) -> gen l @ gen r @ cmp_gen "ne"
+  | Nd_lt (l, r) -> gen l @ gen r @ cmp_gen "l"
+  | Nd_le (l, r) -> gen l @ gen r @ cmp_gen "le"
+  | Nd_gt (l, r) -> gen l @ gen r @ cmp_gen "g"
+  | Nd_ge (l, r) -> gen l @ gen r @ cmp_gen "ge"
 
 (* ------------------------------------------------------------------ *)
 (*  Pipeline                                                          *)

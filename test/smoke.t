@@ -59,6 +59,57 @@ Compile expressions, assemble and run
   $ ./tmp
   [7]
 
+  $ mayocc '0==1' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+
+  $ mayocc '1==1' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
+  $ mayocc '0!=1' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
+  $ mayocc '1!=1' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+
+  $ mayocc '0<1' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
+  $ mayocc '1<0' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+
+  $ mayocc '1<=1' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
+  $ mayocc '1>0' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
+  $ mayocc '1>=0' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
+  $ mayocc '1>=2' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+
+  $ mayocc '(1+2)*3 == 9' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
 Error handling
   $ mayocc
   Usage: mayocc <expression>
