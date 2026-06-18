@@ -11,7 +11,13 @@ dune build
 ## Run
 
 ```sh
-dune exec src/main.exe
+dune exec bin/main.exe
+```
+
+## Test
+
+```sh
+dune runtest
 ```
 
 ## Install
