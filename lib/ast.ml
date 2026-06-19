@@ -13,3 +13,6 @@ type node =
   | Nd_lvar of string * int
   | Nd_assign of node * node
   | Nd_return of node
+  | Nd_if of node * node * node option
+  | Nd_while of node * node
+  | Nd_for of node option * node option * node option * node

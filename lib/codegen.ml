@@ -11,6 +11,12 @@ let cmp_gen (cc : string) : string list =
 
 let codegen (nodes : Ast.node list) (num_vars : int) : string list =
   let stack_size = num_vars * 8 in
+  let label_counter = ref 0 in
+  let new_label () =
+    let n = !label_counter in
+    label_counter := n + 1;
+    n
+  in
   let gen_lval = function
     | Ast.Nd_lvar (_, offset) ->
       [ "        mov rax, rbp"
@@ -26,6 +32,57 @@ let codegen (nodes : Ast.node list) (num_vars : int) : string list =
         ; "        mov rsp, rbp"
         ; "        pop rbp"
         ; "        ret"
+        ]
+    | Ast.Nd_if (cond, then_body, else_body) ->
+      let label = new_label () in
+      gen cond
+      @ [ "        pop rax"
+        ; "        cmp rax, 0"
+        ; Printf.sprintf "        je .Lelse%d" label
+        ]
+      @ gen then_body
+      @ (match else_body with
+         | Some e ->
+           [ Printf.sprintf "        jmp .Lend%d" label
+           ; Printf.sprintf ".Lelse%d:" label
+           ]
+           @ gen e
+           @ [ Printf.sprintf ".Lend%d:" label ]
+         | None ->
+           [ Printf.sprintf ".Lelse%d:" label
+           ; "        push 0"
+           ; Printf.sprintf ".Lend%d:" label
+           ])
+    | Ast.Nd_while (cond, body) ->
+      let label = new_label () in
+      [ Printf.sprintf ".Lbegin%d:" label ]
+      @ gen cond
+      @ [ "        pop rax"
+        ; "        cmp rax, 0"
+        ; Printf.sprintf "        je .Lend%d" label
+        ]
+      @ gen body @ [ "        pop rax" ]
+      @ [ Printf.sprintf "        jmp .Lbegin%d" label
+        ; Printf.sprintf ".Lend%d:" label
+        ; "        push 0"
+        ]
+    | Ast.Nd_for (init, cond, inc, body) ->
+      let label = new_label () in
+      (match init with Some e -> gen e @ [ "        pop rax" ] | None -> [])
+      @ [ Printf.sprintf ".Lbegin%d:" label ]
+      @ (match cond with
+         | Some e ->
+           gen e
+           @ [ "        pop rax"
+             ; "        cmp rax, 0"
+             ; Printf.sprintf "        je .Lend%d" label
+             ]
+         | None -> [])
+      @ gen body @ [ "        pop rax" ]
+      @ (match inc with Some e -> gen e @ [ "        pop rax" ] | None -> [])
+      @ [ Printf.sprintf "        jmp .Lbegin%d" label
+        ; Printf.sprintf ".Lend%d:" label
+        ; "        push 0"
         ]
     | Ast.Nd_num n ->
       [Printf.sprintf "        push %d" n]

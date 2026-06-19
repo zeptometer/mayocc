@@ -168,6 +168,31 @@ Return
   $ ./tmp
   [5]
 
+Control flow
+  $ mayocc 'if (0) 1; else 2;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [2]
+
+  $ mayocc 'if (1) 2; else 3;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [2]
+
+  $ mayocc 'if (0) 1;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+
+  $ mayocc 'a=0; while (a<3) a=a+1; a;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ mayocc 'for (i=0; i<3; i=i+1) 0; i;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
 Error handling
   $ mayocc
   Usage: mayocc <expression>

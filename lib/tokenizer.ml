@@ -5,6 +5,10 @@ type token =
   | Tok_ident of string * int
   | Tok_num of int * int
   | Tok_return of int
+  | Tok_if of int
+  | Tok_else of int
+  | Tok_while of int
+  | Tok_for of int
   | Tok_eof of int
 
 exception Error of int * string
@@ -37,6 +41,10 @@ let tokenize (input : string) : token list =
         let name = String.sub input ~pos:start ~len:(end_ - start) in
         let token =
           if String.(name = "return") then Tok_return start
+          else if String.(name = "if") then Tok_if start
+          else if String.(name = "else") then Tok_else start
+          else if String.(name = "while") then Tok_while start
+          else if String.(name = "for") then Tok_for start
           else Tok_ident (name, start)
         in
         go end_ (token :: tokens)
@@ -71,6 +79,10 @@ let expect_number (tok : token list ref) : int =
   match !tok with
   | Tok_num (n, _) :: rest -> tok := rest; n
   | Tok_return pos :: _ -> raise (Error (pos, "number expected"))
+  | Tok_if pos :: _ -> raise (Error (pos, "number expected"))
+  | Tok_else pos :: _ -> raise (Error (pos, "number expected"))
+  | Tok_while pos :: _ -> raise (Error (pos, "number expected"))
+  | Tok_for pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_ident (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_reserved (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_eof len :: _ -> raise (Error (len, "number expected"))
@@ -84,6 +96,26 @@ let consume_ident (tok : token list ref) : string option =
 let consume_return (tok : token list ref) : bool =
   match !tok with
   | Tok_return _ :: rest -> tok := rest; true
+  | _ -> false
+
+let consume_if (tok : token list ref) : bool =
+  match !tok with
+  | Tok_if _ :: rest -> tok := rest; true
+  | _ -> false
+
+let consume_else (tok : token list ref) : bool =
+  match !tok with
+  | Tok_else _ :: rest -> tok := rest; true
+  | _ -> false
+
+let consume_while (tok : token list ref) : bool =
+  match !tok with
+  | Tok_while _ :: rest -> tok := rest; true
+  | _ -> false
+
+let consume_for (tok : token list ref) : bool =
+  match !tok with
+  | Tok_for _ :: rest -> tok := rest; true
   | _ -> false
 
 let at_eof (tok : token list ref) : bool =

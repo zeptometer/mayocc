@@ -70,16 +70,58 @@ let parse (tokens : Tokenizer.token list) : parse_result =
       match Tokenizer.consume_ident tok with
       | Some name -> Ast.Nd_lvar (name, alloc_offset name)
       | None -> Ast.Nd_num (Tokenizer.expect_number tok)
+  and stmt () =
+    if Tokenizer.consume_return tok then begin
+      let node = Ast.Nd_return (expr ()) in
+      Tokenizer.expect tok ";";
+      node
+    end else if Tokenizer.consume_if tok then begin
+      Tokenizer.expect tok "(";
+      let cond = expr () in
+      Tokenizer.expect tok ")";
+      let then_body = stmt () in
+      let else_body = if Tokenizer.consume_else tok then Some (stmt ()) else None in
+      Ast.Nd_if (cond, then_body, else_body)
+    end else if Tokenizer.consume_while tok then begin
+      Tokenizer.expect tok "(";
+      let cond = expr () in
+      Tokenizer.expect tok ")";
+      Ast.Nd_while (cond, stmt ())
+    end else if Tokenizer.consume_for tok then begin
+      Tokenizer.expect tok "(";
+      let init =
+        if Tokenizer.consume tok ";" then None
+        else begin
+          let n = expr () in
+          Tokenizer.expect tok ";";
+          Some n
+        end
+      in
+      let cond =
+        if Tokenizer.consume tok ";" then None
+        else begin
+          let n = expr () in
+          Tokenizer.expect tok ";";
+          Some n
+        end
+      in
+      let inc =
+        if Tokenizer.consume tok ")" then None
+        else begin
+          let n = expr () in
+          Tokenizer.expect tok ")";
+          Some n
+        end
+      in
+      Ast.Nd_for (init, cond, inc, stmt ())
+    end else begin
+      let node = assign () in
+      Tokenizer.expect tok ";";
+      node
+    end
   in
   let nodes = ref [] in
   while not (Tokenizer.at_eof tok) do
-    let node =
-      if Tokenizer.consume_return tok then
-        Ast.Nd_return (assign ())
-      else
-        assign ()
-    in
-    Tokenizer.expect tok ";";
-    nodes := node :: !nodes
+    nodes := stmt () :: !nodes
   done;
   { nodes = List.rev !nodes; num_vars = !num_vars }
