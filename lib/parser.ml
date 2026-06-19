@@ -2,6 +2,17 @@ open! Base
 
 let parse (tokens : Tokenizer.token list) : Ast.node list =
   let tok = ref tokens in
+  let offsets = ref (Map.empty (module String)) in
+  let next_offset = ref 8 in
+  let alloc_offset name =
+    match Map.find !offsets name with
+    | Some offset -> offset
+    | None ->
+      let offset = !next_offset in
+      offsets := Map.set !offsets ~key:name ~data:offset;
+      next_offset := offset + 8;
+      offset
+  in
   let rec expr () = assign ()
   and assign () =
     let node = equality () in
@@ -50,7 +61,7 @@ let parse (tokens : Tokenizer.token list) : Ast.node list =
       node
     else
       match Tokenizer.consume_ident tok with
-      | Some name -> Ast.Nd_lvar name
+      | Some name -> Ast.Nd_lvar (name, alloc_offset name)
       | None -> Ast.Nd_num (Tokenizer.expect_number tok)
   in
   let nodes = ref [] in

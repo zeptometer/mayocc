@@ -26,7 +26,15 @@ let tokenize (input : string) : token list =
         else
           go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
       else if Char.is_lowercase c then
-        go (pos + 1) (Tok_ident (Char.to_string c, pos) :: tokens)
+        let start = pos in
+        let rec scan p =
+          if p < len && (Char.is_lowercase input.[p] || Char.is_digit input.[p])
+          then scan (p + 1)
+          else p
+        in
+        let end_ = scan (pos + 1) in
+        let name = String.sub input ~pos:start ~len:(end_ - start) in
+        go end_ (Tok_ident (name, start) :: tokens)
       else if Char.is_digit c then
         let start = pos in
         let rec scan p =

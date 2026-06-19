@@ -136,6 +136,22 @@ Variables
   $ ./tmp
   [4]
 
+Multi-char variables
+  $ mayocc 'foo=3;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ mayocc 'foo=3; foo;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ mayocc 'foo=3; bar=4; foo+bar;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [7]
+
 Error handling
   $ mayocc
   Usage: mayocc <expression>

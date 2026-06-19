@@ -10,5 +10,5 @@ type node =
   | Nd_le of node * node
   | Nd_gt of node * node
   | Nd_ge of node * node
-  | Nd_lvar of string
+  | Nd_lvar of string * int
   | Nd_assign of node * node
