@@ -152,6 +152,22 @@ Multi-char variables
   $ ./tmp
   [7]
 
+Return
+  $ mayocc 'return 5;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [5]
+
+  $ mayocc 'a=3; return a;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ mayocc 'return 5; return 8;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [5]
+
 Error handling
   $ mayocc
   Usage: mayocc <expression>

@@ -8,11 +8,11 @@ let compile (input : string) : string =
     try Tokenizer.tokenize input with
     | Tokenizer.Error (pos, msg) -> Stdlib.failwith (format_error input pos msg)
   in
-  let nodes =
+  let { Parser.nodes; num_vars } =
     try Parser.parse tokens with
     | Tokenizer.Error (pos, msg) -> Stdlib.failwith (format_error input pos msg)
   in
-  let body = Codegen.codegen nodes in
+  let body = Codegen.codegen nodes num_vars in
   String.concat ~sep:"\n"
     ([ ".intel_syntax noprefix"
      ; ".globl main"

@@ -9,19 +9,8 @@ let cmp_gen (cc : string) : string list =
   ; "        push rax"
   ]
 
-let max_var_offset (nodes : Ast.node list) : int =
-  let rec of_node = function
-    | Ast.Nd_lvar (_, offset) -> offset
-    | Ast.Nd_assign (lhs, rhs) -> Int.max (of_node lhs) (of_node rhs)
-    | Ast.Nd_add (l, r) | Ast.Nd_sub (l, r) | Ast.Nd_mul (l, r) | Ast.Nd_div (l, r)
-    | Ast.Nd_eq (l, r) | Ast.Nd_ne (l, r) | Ast.Nd_lt (l, r) | Ast.Nd_le (l, r)
-    | Ast.Nd_gt (l, r) | Ast.Nd_ge (l, r) -> Int.max (of_node l) (of_node r)
-    | Ast.Nd_num _ -> 0
-  in
-  List.fold ~init:0 ~f:(fun max node -> Int.max max (of_node node)) nodes
-
-let codegen (nodes : Ast.node list) : string list =
-  let stack_size = max_var_offset nodes in
+let codegen (nodes : Ast.node list) (num_vars : int) : string list =
+  let stack_size = num_vars * 8 in
   let gen_lval = function
     | Ast.Nd_lvar (_, offset) ->
       [ "        mov rax, rbp"
@@ -31,6 +20,13 @@ let codegen (nodes : Ast.node list) : string list =
     | _ -> Stdlib.failwith "not an lvalue"
   in
   let rec gen = function
+    | Ast.Nd_return e ->
+      gen e
+      @ [ "        pop rax"
+        ; "        mov rsp, rbp"
+        ; "        pop rbp"
+        ; "        ret"
+        ]
     | Ast.Nd_num n ->
       [Printf.sprintf "        push %d" n]
     | (Ast.Nd_lvar _) as n ->

@@ -4,6 +4,7 @@ type token =
   | Tok_reserved of string * int
   | Tok_ident of string * int
   | Tok_num of int * int
+  | Tok_return of int
   | Tok_eof of int
 
 exception Error of int * string
@@ -34,7 +35,11 @@ let tokenize (input : string) : token list =
         in
         let end_ = scan (pos + 1) in
         let name = String.sub input ~pos:start ~len:(end_ - start) in
-        go end_ (Tok_ident (name, start) :: tokens)
+        let token =
+          if String.(name = "return") then Tok_return start
+          else Tok_ident (name, start)
+        in
+        go end_ (token :: tokens)
       else if Char.is_digit c then
         let start = pos in
         let rec scan p =
@@ -65,6 +70,7 @@ let expect (tok : token list ref) (op : string) : unit =
 let expect_number (tok : token list ref) : int =
   match !tok with
   | Tok_num (n, _) :: rest -> tok := rest; n
+  | Tok_return pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_ident (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_reserved (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_eof len :: _ -> raise (Error (len, "number expected"))
@@ -74,6 +80,11 @@ let consume_ident (tok : token list ref) : string option =
   match !tok with
   | Tok_ident (name, _) :: rest -> tok := rest; Some name
   | _ -> None
+
+let consume_return (tok : token list ref) : bool =
+  match !tok with
+  | Tok_return _ :: rest -> tok := rest; true
+  | _ -> false
 
 let at_eof (tok : token list ref) : bool =
   match !tok with
