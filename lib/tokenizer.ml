@@ -2,6 +2,7 @@ open! Base
 
 type token =
   | Tok_reserved of string * int
+  | Tok_ident of string * int
   | Tok_num of int * int
   | Tok_eof of int
 
@@ -14,16 +15,18 @@ let tokenize (input : string) : token list =
     else
       let c = input.[pos] in
       if Char.is_whitespace c then go (pos + 1) tokens
-      else if String.mem "+-*/()" c then
+      else if String.mem "+-*/();" c then
         go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
       else if String.mem "<>!=" c then
         if pos + 1 < len && Char.(input.[pos + 1] = '=') then
           let op = String.sub input ~pos ~len:2 in
           go (pos + 2) (Tok_reserved (op, pos) :: tokens)
-        else if Char.(c = '!' || c = '=') then
-          raise (Error (pos, Printf.sprintf "unexpected character: '%c'" c))
+        else if Char.(c = '!') then
+          raise (Error (pos, "unexpected character: '!'"))
         else
           go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
+      else if Char.is_lowercase c then
+        go (pos + 1) (Tok_ident (Char.to_string c, pos) :: tokens)
       else if Char.is_digit c then
         let start = pos in
         let rec scan p =
@@ -54,6 +57,17 @@ let expect (tok : token list ref) (op : string) : unit =
 let expect_number (tok : token list ref) : int =
   match !tok with
   | Tok_num (n, _) :: rest -> tok := rest; n
+  | Tok_ident (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_reserved (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_eof len :: _ -> raise (Error (len, "number expected"))
   | [] -> raise (Error (0, "number expected"))
+
+let consume_ident (tok : token list ref) : string option =
+  match !tok with
+  | Tok_ident (name, _) :: rest -> tok := rest; Some name
+  | _ -> None
+
+let at_eof (tok : token list ref) : bool =
+  match !tok with
+  | Tok_eof _ :: _ -> true
+  | _ -> false

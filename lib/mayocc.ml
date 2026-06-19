@@ -8,20 +8,17 @@ let compile (input : string) : string =
     try Tokenizer.tokenize input with
     | Tokenizer.Error (pos, msg) -> Stdlib.failwith (format_error input pos msg)
   in
-  let ast =
+  let nodes =
     try Parser.parse tokens with
     | Tokenizer.Error (pos, msg) -> Stdlib.failwith (format_error input pos msg)
   in
-  let body = Codegen.gen ast in
+  let body = Codegen.codegen nodes in
   String.concat ~sep:"\n"
-    (List.concat
-       [ [ ".intel_syntax noprefix"
-         ; ".globl main"
-         ; ""
-         ; "main:" ]
-       ; body
-       ; [ "        pop rax"
-         ; "        ret"
-         ; ".section .note.GNU-stack,\"\",@progbits"
-         ; "" ]
-       ])
+    ([ ".intel_syntax noprefix"
+     ; ".globl main"
+     ; ""
+     ; "main:"
+     ] @ body @
+     [ ".section .note.GNU-stack,\"\",@progbits"
+     ; ""
+     ])

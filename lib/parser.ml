@@ -1,8 +1,14 @@
 open! Base
 
-let parse (tokens : Tokenizer.token list) : Ast.node =
+let parse (tokens : Tokenizer.token list) : Ast.node list =
   let tok = ref tokens in
-  let rec expr () = equality ()
+  let rec expr () = assign ()
+  and assign () =
+    let node = equality () in
+    if Tokenizer.consume tok "=" then
+      Ast.Nd_assign (node, assign ())
+    else
+      node
   and equality () =
     let rec loop node =
       if Tokenizer.consume tok "==" then loop (Ast.Nd_eq (node, relational ()))
@@ -43,6 +49,14 @@ let parse (tokens : Tokenizer.token list) : Ast.node =
       Tokenizer.expect tok ")";
       node
     else
-      Ast.Nd_num (Tokenizer.expect_number tok)
+      match Tokenizer.consume_ident tok with
+      | Some name -> Ast.Nd_lvar name
+      | None -> Ast.Nd_num (Tokenizer.expect_number tok)
   in
-  expr ()
+  let nodes = ref [] in
+  while not (Tokenizer.at_eof tok) do
+    let node = assign () in
+    Tokenizer.expect tok ";";
+    nodes := node :: !nodes
+  done;
+  List.rev !nodes
