@@ -92,6 +92,19 @@ let codegen (nodes : Ast.node list) (num_vars : int) : string list =
     | (Ast.Nd_lvar _) as n ->
       gen_lval n
       @ [ "        pop rax"; "        mov rax, [rax]"; "        push rax" ]
+    | Ast.Nd_funcall name ->
+      let label = new_label () in
+      [ "        test rsp, 8"
+      ; Printf.sprintf "        jnz .Lcall_align%d" label
+      ; Printf.sprintf "        call %s" name
+      ; Printf.sprintf "        jmp .Lcall_end%d" label
+      ; Printf.sprintf ".Lcall_align%d:" label
+      ; "        sub rsp, 8"
+      ; Printf.sprintf "        call %s" name
+      ; "        add rsp, 8"
+      ; Printf.sprintf ".Lcall_end%d:" label
+      ; "        push rax"
+      ]
     | Ast.Nd_assign (lhs, rhs) ->
       gen_lval lhs @ gen rhs
       @ [ "        pop rdi"; "        pop rax"; "        mov [rax], rdi"; "        push rdi" ]

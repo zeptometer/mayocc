@@ -203,6 +203,21 @@ Blocks
   $ ./tmp
   [3]
 
+Function calls
+  $ cat > foo.c <<'EOF'
+  > int foo(void) { return 42; }
+  > EOF
+  $ cc -c -o foo.o foo.c
+  $ mayocc 'foo();' > tmp.s
+  $ cc -o tmp tmp.s foo.o
+  $ ./tmp
+  [42]
+
+  $ mayocc '1+foo();' > tmp.s
+  $ cc -o tmp tmp.s foo.o
+  $ ./tmp
+  [43]
+
   $ mayocc 'for (i=0; i<3; i=i+1) 0; i;' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp

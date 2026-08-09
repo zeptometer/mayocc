@@ -11,6 +11,7 @@ type node =
   | Nd_gt of node * node
   | Nd_ge of node * node
   | Nd_lvar of string * int
+  | Nd_funcall of string
   | Nd_assign of node * node
   | Nd_return of node
   | Nd_if of node * node * node option

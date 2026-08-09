@@ -68,7 +68,12 @@ let parse (tokens : Tokenizer.token list) : parse_result =
       node
     else
       match Tokenizer.consume_ident tok with
-      | Some name -> Ast.Nd_lvar (name, alloc_offset name)
+      | Some name ->
+        if Tokenizer.consume tok "(" then begin
+          Tokenizer.expect tok ")";
+          Ast.Nd_funcall name
+        end else
+          Ast.Nd_lvar (name, alloc_offset name)
       | None -> Ast.Nd_num (Tokenizer.expect_number tok)
   and stmt () =
     if Tokenizer.consume tok "{" then begin
