@@ -20,7 +20,7 @@ let tokenize (input : string) : token list =
     else
       let c = input.[pos] in
       if Char.is_whitespace c then go (pos + 1) tokens
-      else if String.mem "+-*/();" c then
+      else if String.mem "+-*/();{}" c then
         go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
       else if String.mem "<>!=" c then
         if pos + 1 < len && Char.(input.[pos + 1] = '=') then

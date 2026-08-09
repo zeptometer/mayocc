@@ -84,6 +84,9 @@ let codegen (nodes : Ast.node list) (num_vars : int) : string list =
         ; Printf.sprintf ".Lend%d:" label
         ; "        push 0"
         ]
+    | Ast.Nd_block nodes ->
+      List.concat_map nodes ~f:(fun node -> gen node @ [ "        pop rax" ])
+      @ [ "        push 0" ]
     | Ast.Nd_num n ->
       [Printf.sprintf "        push %d" n]
     | (Ast.Nd_lvar _) as n ->

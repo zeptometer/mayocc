@@ -71,7 +71,13 @@ let parse (tokens : Tokenizer.token list) : parse_result =
       | Some name -> Ast.Nd_lvar (name, alloc_offset name)
       | None -> Ast.Nd_num (Tokenizer.expect_number tok)
   and stmt () =
-    if Tokenizer.consume_return tok then begin
+    if Tokenizer.consume tok "{" then begin
+      let nodes = ref [] in
+      while not (Tokenizer.consume tok "}") do
+        nodes := stmt () :: !nodes
+      done;
+      Ast.Nd_block (List.rev !nodes)
+    end else if Tokenizer.consume_return tok then begin
       let node = Ast.Nd_return (expr ()) in
       Tokenizer.expect tok ";";
       node

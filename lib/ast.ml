@@ -16,3 +16,4 @@ type node =
   | Nd_if of node * node * node option
   | Nd_while of node * node
   | Nd_for of node option * node option * node option * node
+  | Nd_block of node list

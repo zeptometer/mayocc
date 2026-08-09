@@ -188,6 +188,21 @@ Control flow
   $ ./tmp
   [3]
 
+Blocks
+  $ mayocc '{ 1; 2; 3; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+
+  $ mayocc 'if (1) { a=2; a=a+3; } else { a=10; } a;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [5]
+
+  $ mayocc 'a=0; while (a<3) { a=a+1; } a;' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
   $ mayocc 'for (i=0; i<3; i=i+1) 0; i;' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
