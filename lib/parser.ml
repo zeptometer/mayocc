@@ -183,6 +183,7 @@ let parse_params (tok : Tokenizer.token list ref) : string list =
   if Tokenizer.consume tok ")" then []
   else begin
     let rec loop params =
+      if not (Tokenizer.consume_int tok) then Stdlib.failwith "int expected";
       let name = parse_ident tok in
       if Tokenizer.consume tok "," then loop (name :: params)
       else begin
@@ -194,6 +195,7 @@ let parse_params (tok : Tokenizer.token list ref) : string list =
   end
 
 let parse_function (tok : Tokenizer.token list ref) : Ast.function_def =
+  if not (Tokenizer.consume_int tok) then Stdlib.failwith "int expected";
   let name = parse_ident tok in
   Tokenizer.expect tok "(";
   let params = parse_params tok in
