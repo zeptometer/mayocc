@@ -229,6 +229,17 @@ Function definitions
   $ ./tmp
   [21]
 
+Pointers
+  $ mayocc 'main() { a=3; return *&a; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ mayocc 'main() { a=3; p=&a; *p=5; return a; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [5]
+
   $ mayocc 'main() { for (i=0; i<3; i=i+1) 0; i; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp

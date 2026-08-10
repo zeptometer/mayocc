@@ -60,6 +60,8 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
   and unary () =
     if Tokenizer.consume tok "+" then unary ()
     else if Tokenizer.consume tok "-" then Ast.Nd_sub (Ast.Nd_num 0, unary ())
+    else if Tokenizer.consume tok "&" then Ast.Nd_addr (unary ())
+    else if Tokenizer.consume tok "*" then Ast.Nd_deref (unary ())
     else primary ()
   and primary () =
     if Tokenizer.consume tok "(" then

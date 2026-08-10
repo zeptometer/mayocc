@@ -16,15 +16,15 @@ let codegen (functions : Ast.function_def list) : string list =
     label_counter := n + 1;
     n
   in
-  let gen_lval = function
+  let rec gen_lval = function
     | Ast.Nd_lvar (_, offset) ->
       [ "        mov rax, rbp"
       ; Printf.sprintf "        sub rax, %d" offset
       ; "        push rax"
       ]
+    | Ast.Nd_deref e -> gen e
     | _ -> Stdlib.failwith "not an lvalue"
-  in
-  let rec gen = function
+  and gen = function
     | Ast.Nd_return e ->
       gen e
       @ [ "        pop rax"
@@ -90,6 +90,10 @@ let codegen (functions : Ast.function_def list) : string list =
       [Printf.sprintf "        push %d" n]
     | (Ast.Nd_lvar _) as n ->
       gen_lval n
+      @ [ "        pop rax"; "        mov rax, [rax]"; "        push rax" ]
+    | Ast.Nd_addr e -> gen_lval e
+    | Ast.Nd_deref e ->
+      gen_lval (Ast.Nd_deref e)
       @ [ "        pop rax"; "        mov rax, [rax]"; "        push rax" ]
     | Ast.Nd_funcall (name, args) ->
       let arg_regs = ["rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9"] in
