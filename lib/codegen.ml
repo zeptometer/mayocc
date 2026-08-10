@@ -92,19 +92,29 @@ let codegen (nodes : Ast.node list) (num_vars : int) : string list =
     | (Ast.Nd_lvar _) as n ->
       gen_lval n
       @ [ "        pop rax"; "        mov rax, [rax]"; "        push rax" ]
-    | Ast.Nd_funcall name ->
+    | Ast.Nd_funcall (name, args) ->
+      let arg_regs = ["rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9"] in
+      if Int.(List.length args > List.length arg_regs) then
+        Stdlib.failwith "too many function arguments";
       let label = new_label () in
-      [ "        test rsp, 8"
-      ; Printf.sprintf "        jnz .Lcall_align%d" label
-      ; Printf.sprintf "        call %s" name
-      ; Printf.sprintf "        jmp .Lcall_end%d" label
-      ; Printf.sprintf ".Lcall_align%d:" label
-      ; "        sub rsp, 8"
-      ; Printf.sprintf "        call %s" name
-      ; "        add rsp, 8"
-      ; Printf.sprintf ".Lcall_end%d:" label
-      ; "        push rax"
-      ]
+      let arg_code = List.concat_map args ~f:gen in
+      let pop_args =
+        List.mapi (List.rev args) ~f:(fun i _ ->
+            let reg = List.nth_exn arg_regs Int.(List.length args - i - 1) in
+            Printf.sprintf "        pop %s" reg)
+      in
+      arg_code @ pop_args
+      @ [ "        test rsp, 8"
+        ; Printf.sprintf "        jnz .Lcall_align%d" label
+        ; Printf.sprintf "        call %s" name
+        ; Printf.sprintf "        jmp .Lcall_end%d" label
+        ; Printf.sprintf ".Lcall_align%d:" label
+        ; "        sub rsp, 8"
+        ; Printf.sprintf "        call %s" name
+        ; "        add rsp, 8"
+        ; Printf.sprintf ".Lcall_end%d:" label
+        ; "        push rax"
+        ]
     | Ast.Nd_assign (lhs, rhs) ->
       gen_lval lhs @ gen rhs
       @ [ "        pop rdi"; "        pop rax"; "        mov [rax], rdi"; "        push rdi" ]

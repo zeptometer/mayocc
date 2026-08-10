@@ -70,8 +70,21 @@ let parse (tokens : Tokenizer.token list) : parse_result =
       match Tokenizer.consume_ident tok with
       | Some name ->
         if Tokenizer.consume tok "(" then begin
-          Tokenizer.expect tok ")";
-          Ast.Nd_funcall name
+          let args =
+            if Tokenizer.consume tok ")" then []
+            else begin
+              let rec loop args =
+                let arg = expr () in
+                if Tokenizer.consume tok "," then loop (arg :: args)
+                else begin
+                  Tokenizer.expect tok ")";
+                  List.rev (arg :: args)
+                end
+              in
+              loop []
+            end
+          in
+          Ast.Nd_funcall (name, args)
         end else
           Ast.Nd_lvar (name, alloc_offset name)
       | None -> Ast.Nd_num (Tokenizer.expect_number tok)

@@ -205,18 +205,18 @@ Blocks
 
 Function calls
   $ cat > foo.c <<'EOF'
-  > int foo(void) { return 42; }
+  > int foo(int a, int b) { return a * 10 + b; }
   > EOF
   $ cc -c -o foo.o foo.c
-  $ mayocc 'foo();' > tmp.s
+  $ mayocc 'foo(20, 22);' > tmp.s
   $ cc -o tmp tmp.s foo.o
   $ ./tmp
-  [42]
+  [222]
 
-  $ mayocc '1+foo();' > tmp.s
+  $ mayocc '1+foo(20, 22);' > tmp.s
   $ cc -o tmp tmp.s foo.o
   $ ./tmp
-  [43]
+  [223]
 
   $ mayocc 'for (i=0; i<3; i=i+1) 0; i;' > tmp.s
   $ cc -o tmp tmp.s
