@@ -18,3 +18,10 @@ type node =
   | Nd_while of node * node
   | Nd_for of node option * node option * node option * node
   | Nd_block of node list
+
+type function_def = {
+  name : string;
+  params : string list;
+  body : node list;
+  num_vars : int;
+}

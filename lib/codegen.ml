@@ -9,8 +9,7 @@ let cmp_gen (cc : string) : string list =
   ; "        push rax"
   ]
 
-let codegen (nodes : Ast.node list) (num_vars : int) : string list =
-  let stack_size = num_vars * 8 in
+let codegen (functions : Ast.function_def list) : string list =
   let label_counter = ref 0 in
   let new_label () =
     let n = !label_counter in
@@ -137,10 +136,26 @@ let codegen (nodes : Ast.node list) (num_vars : int) : string list =
     | Ast.Nd_gt (l, r) -> gen l @ gen r @ cmp_gen "g"
     | Ast.Nd_ge (l, r) -> gen l @ gen r @ cmp_gen "ge"
   in
-  let body = List.concat_map ~f:(fun node -> gen node @ [ "        pop rax" ]) nodes in
-  [ "        push rbp"
-  ; "        mov rbp, rsp"
-  ; Printf.sprintf "        sub rsp, %d" stack_size
-  ]
-  @ body
-  @ [ "        mov rsp, rbp"; "        pop rbp"; "        ret" ]
+  let gen_function (function_def : Ast.function_def) : string list =
+    let stack_size = function_def.num_vars * 8 in
+    let arg_regs = ["rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9"] in
+    if Int.(List.length function_def.params > List.length arg_regs) then
+      Stdlib.failwith "too many function parameters";
+    let params =
+      List.mapi function_def.params ~f:(fun i _ ->
+          Printf.sprintf "        mov [rbp-%d], %s" ((i + 1) * 8)
+            (List.nth_exn arg_regs i))
+    in
+    let body =
+      List.concat_map ~f:(fun node -> gen node @ [ "        pop rax" ]) function_def.body
+    in
+    [ function_def.name ^ ":"
+    ; "        push rbp"
+    ; "        mov rbp, rsp"
+    ]
+    @ params
+    @ [Printf.sprintf "        sub rsp, %d" stack_size]
+    @ body
+    @ [ "        mov rsp, rbp"; "        pop rbp"; "        ret" ]
+  in
+  List.concat_map functions ~f:gen_function

@@ -1,12 +1,11 @@
 open! Base
 
 type parse_result = {
-  nodes : Ast.node list;
-  num_vars : int;
+  functions : Ast.function_def list;
 }
 
-let parse (tokens : Tokenizer.token list) : parse_result =
-  let tok = ref tokens in
+let parse_function_body (tok : Tokenizer.token list ref) (params : string list) :
+    Ast.function_def =
   let offsets = ref (Map.empty (module String)) in
   let next_offset = ref 8 in
   let num_vars = ref 0 in
@@ -20,6 +19,7 @@ let parse (tokens : Tokenizer.token list) : parse_result =
       num_vars := !num_vars + 1;
       offset
   in
+  List.iter params ~f:(fun name -> ignore (alloc_offset name : int));
   let rec expr () = assign ()
   and assign () =
     let node = equality () in
@@ -144,8 +144,43 @@ let parse (tokens : Tokenizer.token list) : parse_result =
       node
     end
   in
-  let nodes = ref [] in
+  let body =
+    match stmt () with
+    | Ast.Nd_block nodes -> nodes
+    | _ -> Stdlib.failwith "function body must be a block"
+  in
+  {name = ""; params; body; num_vars = !num_vars}
+
+let parse_ident (tok : Tokenizer.token list ref) : string =
+  match Tokenizer.consume_ident tok with
+  | Some name -> name
+  | None -> Stdlib.failwith "identifier expected"
+
+let parse_params (tok : Tokenizer.token list ref) : string list =
+  if Tokenizer.consume tok ")" then []
+  else begin
+    let rec loop params =
+      let name = parse_ident tok in
+      if Tokenizer.consume tok "," then loop (name :: params)
+      else begin
+        Tokenizer.expect tok ")";
+        List.rev (name :: params)
+      end
+    in
+    loop []
+  end
+
+let parse_function (tok : Tokenizer.token list ref) : Ast.function_def =
+  let name = parse_ident tok in
+  Tokenizer.expect tok "(";
+  let params = parse_params tok in
+  let function_def = parse_function_body tok params in
+  {function_def with name}
+
+let parse (tokens : Tokenizer.token list) : parse_result =
+  let tok = ref tokens in
+  let functions = ref [] in
   while not (Tokenizer.at_eof tok) do
-    nodes := stmt () :: !nodes
+    functions := parse_function tok :: !functions
   done;
-  { nodes = List.rev !nodes; num_vars = !num_vars }
+  {functions = List.rev !functions}
