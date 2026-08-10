@@ -111,43 +111,43 @@ Compile expressions, assemble and run
   [1]
 
 Variables
-  $ mayocc 'main() { a=3; }' > tmp.s
+  $ mayocc 'main() { int a; a=3; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [3]
 
-  $ mayocc 'main() { a=3; a; }' > tmp.s
+  $ mayocc 'main() { int a; a=3; a; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [3]
 
-  $ mayocc 'main() { a=3; b=4; a+b; }' > tmp.s
+  $ mayocc 'main() { int a; int b; a=3; b=4; a+b; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [7]
 
-  $ mayocc 'main() { a=3; b=5*6-8; a+b/2; }' > tmp.s
+  $ mayocc 'main() { int a; int b; a=3; b=5*6-8; a+b/2; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [14]
 
-  $ mayocc 'main() { a=b=2; a+b; }' > tmp.s
+  $ mayocc 'main() { int a; int b; a=b=2; a+b; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [4]
 
 Multi-char variables
-  $ mayocc 'main() { foo=3; }' > tmp.s
+  $ mayocc 'main() { int foo; foo=3; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [3]
 
-  $ mayocc 'main() { foo=3; foo; }' > tmp.s
+  $ mayocc 'main() { int foo; foo=3; foo; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [3]
 
-  $ mayocc 'main() { foo=3; bar=4; foo+bar; }' > tmp.s
+  $ mayocc 'main() { int foo; int bar; foo=3; bar=4; foo+bar; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [7]
@@ -158,7 +158,7 @@ Return
   $ ./tmp
   [5]
 
-  $ mayocc 'main() { a=3; return a; }' > tmp.s
+  $ mayocc 'main() { int a; a=3; return a; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [3]
@@ -183,7 +183,7 @@ Control flow
   $ cc -o tmp tmp.s
   $ ./tmp
 
-  $ mayocc 'main() { a=0; while (a<3) a=a+1; a; }' > tmp.s
+  $ mayocc 'main() { int a; a=0; while (a<3) a=a+1; a; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [3]
@@ -193,12 +193,12 @@ Blocks
   $ cc -o tmp tmp.s
   $ ./tmp
 
-  $ mayocc 'main() { if (1) { a=2; a=a+3; } else { a=10; } a; }' > tmp.s
+  $ mayocc 'main() { int a; if (1) { a=2; a=a+3; } else { a=10; } a; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [5]
 
-  $ mayocc 'main() { a=0; while (a<3) { a=a+1; } a; }' > tmp.s
+  $ mayocc 'main() { int a; a=0; while (a<3) { a=a+1; } a; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [3]
@@ -230,17 +230,17 @@ Function definitions
   [21]
 
 Pointers
-  $ mayocc 'main() { a=3; return *&a; }' > tmp.s
+  $ mayocc 'main() { int a; a=3; return *&a; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [3]
 
-  $ mayocc 'main() { a=3; p=&a; *p=5; return a; }' > tmp.s
+  $ mayocc 'main() { int a; int p; a=3; p=&a; *p=5; return a; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [5]
 
-  $ mayocc 'main() { for (i=0; i<3; i=i+1) 0; i; }' > tmp.s
+  $ mayocc 'main() { int i; for (i=0; i<3; i=i+1) 0; i; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [3]

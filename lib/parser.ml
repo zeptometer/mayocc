@@ -9,17 +9,28 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
   let offsets = ref (Map.empty (module String)) in
   let next_offset = ref 8 in
   let num_vars = ref 0 in
-  let alloc_offset name =
-    match Map.find !offsets name with
-    | Some offset -> offset
-    | None ->
+  let declare_offset name =
+    if Map.mem !offsets name then
+      Stdlib.failwith (Printf.sprintf "duplicate variable: %s" name)
+    else begin
       let offset = !next_offset in
       offsets := Map.set !offsets ~key:name ~data:offset;
       next_offset := offset + 8;
       num_vars := !num_vars + 1;
       offset
+    end
   in
-  List.iter params ~f:(fun name -> ignore (alloc_offset name : int));
+  let find_offset name =
+    match Map.find !offsets name with
+    | Some offset -> offset
+    | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name)
+  in
+  List.iter params ~f:(fun name -> ignore (declare_offset name : int));
+  let expect_ident () =
+    match Tokenizer.consume_ident tok with
+    | Some name -> name
+    | None -> Stdlib.failwith "identifier expected"
+  in
   let rec expr () = assign ()
   and assign () =
     let node = equality () in
@@ -88,7 +99,7 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
           in
           Ast.Nd_funcall (name, args)
         end else
-          Ast.Nd_lvar (name, alloc_offset name)
+          Ast.Nd_lvar (name, find_offset name)
       | None -> Ast.Nd_num (Tokenizer.expect_number tok)
   and stmt () =
     if Tokenizer.consume tok "{" then begin
@@ -146,11 +157,21 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
       node
     end
   in
-  let body =
-    match stmt () with
-    | Ast.Nd_block nodes -> nodes
-    | _ -> Stdlib.failwith "function body must be a block"
+  Tokenizer.expect tok "{";
+  let rec declarations () =
+    if Tokenizer.consume_int tok then begin
+      let name = expect_ident () in
+      Tokenizer.expect tok ";";
+      ignore (declare_offset name : int);
+      declarations ()
+    end
   in
+  declarations ();
+  let nodes = ref [] in
+  while not (Tokenizer.consume tok "}") do
+    nodes := stmt () :: !nodes
+  done;
+  let body = List.rev !nodes in
   {name = ""; params; body; num_vars = !num_vars}
 
 let parse_ident (tok : Tokenizer.token list ref) : string =

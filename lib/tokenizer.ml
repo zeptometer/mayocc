@@ -9,6 +9,7 @@ type token =
   | Tok_else of int
   | Tok_while of int
   | Tok_for of int
+  | Tok_int of int
   | Tok_eof of int
 
 exception Error of int * string
@@ -45,6 +46,7 @@ let tokenize (input : string) : token list =
           else if String.(name = "else") then Tok_else start
           else if String.(name = "while") then Tok_while start
           else if String.(name = "for") then Tok_for start
+          else if String.(name = "int") then Tok_int start
           else Tok_ident (name, start)
         in
         go end_ (token :: tokens)
@@ -83,6 +85,7 @@ let expect_number (tok : token list ref) : int =
   | Tok_else pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_while pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_for pos :: _ -> raise (Error (pos, "number expected"))
+  | Tok_int pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_ident (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_reserved (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_eof len :: _ -> raise (Error (len, "number expected"))
@@ -116,6 +119,11 @@ let consume_while (tok : token list ref) : bool =
 let consume_for (tok : token list ref) : bool =
   match !tok with
   | Tok_for _ :: rest -> tok := rest; true
+  | _ -> false
+
+let consume_int (tok : token list ref) : bool =
+  match !tok with
+  | Tok_int _ :: rest -> tok := rest; true
   | _ -> false
 
 let at_eof (tok : token list ref) : bool =
