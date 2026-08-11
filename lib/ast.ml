@@ -1,3 +1,7 @@
+type typ =
+  | Ty_int
+  | Ty_ptr of typ
+
 type node =
   | Nd_num of int
   | Nd_add of node * node
@@ -23,7 +27,9 @@ type node =
 
 type function_def = {
   name : string;
-  params : string list;
+  params : (string * typ) list;
+  return_type : typ;
+  locals : (string * typ) list;
   body : node list;
   num_vars : int;
 }

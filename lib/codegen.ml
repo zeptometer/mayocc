@@ -9,30 +9,32 @@ let cmp_gen (cc : string) : string list =
   ; "        push rax"
   ]
 
-let codegen (functions : Ast.function_def list) : string list =
+let codegen (functions : Typed_ast.function_def list) : string list =
   let label_counter = ref 0 in
   let new_label () =
     let n = !label_counter in
     label_counter := n + 1;
     n
   in
-  let rec gen_lval = function
-    | Ast.Nd_lvar (_, offset) ->
+  let rec gen_lval (node : Typed_ast.node) =
+    match node.Typed_ast.desc with
+    | Typed_ast.Nd_lvar (_, offset) ->
       [ "        mov rax, rbp"
       ; Printf.sprintf "        sub rax, %d" offset
       ; "        push rax"
       ]
-    | Ast.Nd_deref e -> gen e
+    | Typed_ast.Nd_deref e -> gen e
     | _ -> Stdlib.failwith "not an lvalue"
-  and gen = function
-    | Ast.Nd_return e ->
+  and gen (node : Typed_ast.node) =
+    match node.Typed_ast.desc with
+    | Typed_ast.Nd_return e ->
       gen e
       @ [ "        pop rax"
         ; "        mov rsp, rbp"
         ; "        pop rbp"
         ; "        ret"
         ]
-    | Ast.Nd_if (cond, then_body, else_body) ->
+    | Typed_ast.Nd_if (cond, then_body, else_body) ->
       let label = new_label () in
       gen cond
       @ [ "        pop rax"
@@ -52,7 +54,7 @@ let codegen (functions : Ast.function_def list) : string list =
            ; "        push 0"
            ; Printf.sprintf ".Lend%d:" label
            ])
-    | Ast.Nd_while (cond, body) ->
+    | Typed_ast.Nd_while (cond, body) ->
       let label = new_label () in
       [ Printf.sprintf ".Lbegin%d:" label ]
       @ gen cond
@@ -65,7 +67,7 @@ let codegen (functions : Ast.function_def list) : string list =
         ; Printf.sprintf ".Lend%d:" label
         ; "        push 0"
         ]
-    | Ast.Nd_for (init, cond, inc, body) ->
+    | Typed_ast.Nd_for (init, cond, inc, body) ->
       let label = new_label () in
       (match init with Some e -> gen e @ [ "        pop rax" ] | None -> [])
       @ [ Printf.sprintf ".Lbegin%d:" label ]
@@ -83,19 +85,19 @@ let codegen (functions : Ast.function_def list) : string list =
         ; Printf.sprintf ".Lend%d:" label
         ; "        push 0"
         ]
-    | Ast.Nd_block nodes ->
+    | Typed_ast.Nd_block nodes ->
       List.concat_map nodes ~f:(fun node -> gen node @ [ "        pop rax" ])
       @ [ "        push 0" ]
-    | Ast.Nd_num n ->
+    | Typed_ast.Nd_num n ->
       [Printf.sprintf "        push %d" n]
-    | (Ast.Nd_lvar _) as n ->
-      gen_lval n
+    | Typed_ast.Nd_lvar _ ->
+      gen_lval node
       @ [ "        pop rax"; "        mov rax, [rax]"; "        push rax" ]
-    | Ast.Nd_addr e -> gen_lval e
-    | Ast.Nd_deref e ->
-      gen_lval (Ast.Nd_deref e)
+    | Typed_ast.Nd_addr e -> gen_lval e
+    | Typed_ast.Nd_deref _ ->
+      gen_lval node
       @ [ "        pop rax"; "        mov rax, [rax]"; "        push rax" ]
-    | Ast.Nd_funcall (name, args) ->
+    | Typed_ast.Nd_funcall (name, args) ->
       let arg_regs = ["rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9"] in
       if Int.(List.length args > List.length arg_regs) then
         Stdlib.failwith "too many function arguments";
@@ -118,29 +120,29 @@ let codegen (functions : Ast.function_def list) : string list =
         ; Printf.sprintf ".Lcall_end%d:" label
         ; "        push rax"
         ]
-    | Ast.Nd_assign (lhs, rhs) ->
+    | Typed_ast.Nd_assign (lhs, rhs) ->
       gen_lval lhs @ gen rhs
       @ [ "        pop rdi"; "        pop rax"; "        mov [rax], rdi"; "        push rdi" ]
-    | Ast.Nd_add (l, r) ->
+    | Typed_ast.Nd_add (l, r) ->
       gen l @ gen r
       @ [ "        pop rdi"; "        pop rax"; "        add rax, rdi"; "        push rax" ]
-    | Ast.Nd_sub (l, r) ->
+    | Typed_ast.Nd_sub (l, r) ->
       gen l @ gen r
       @ [ "        pop rdi"; "        pop rax"; "        sub rax, rdi"; "        push rax" ]
-    | Ast.Nd_mul (l, r) ->
+    | Typed_ast.Nd_mul (l, r) ->
       gen l @ gen r
       @ [ "        pop rdi"; "        pop rax"; "        imul rax, rdi"; "        push rax" ]
-    | Ast.Nd_div (l, r) ->
+    | Typed_ast.Nd_div (l, r) ->
       gen l @ gen r
       @ [ "        pop rdi"; "        pop rax"; "        cqo"; "        idiv rdi"; "        push rax" ]
-    | Ast.Nd_eq (l, r) -> gen l @ gen r @ cmp_gen "e"
-    | Ast.Nd_ne (l, r) -> gen l @ gen r @ cmp_gen "ne"
-    | Ast.Nd_lt (l, r) -> gen l @ gen r @ cmp_gen "l"
-    | Ast.Nd_le (l, r) -> gen l @ gen r @ cmp_gen "le"
-    | Ast.Nd_gt (l, r) -> gen l @ gen r @ cmp_gen "g"
-    | Ast.Nd_ge (l, r) -> gen l @ gen r @ cmp_gen "ge"
+    | Typed_ast.Nd_eq (l, r) -> gen l @ gen r @ cmp_gen "e"
+    | Typed_ast.Nd_ne (l, r) -> gen l @ gen r @ cmp_gen "ne"
+    | Typed_ast.Nd_lt (l, r) -> gen l @ gen r @ cmp_gen "l"
+    | Typed_ast.Nd_le (l, r) -> gen l @ gen r @ cmp_gen "le"
+    | Typed_ast.Nd_gt (l, r) -> gen l @ gen r @ cmp_gen "g"
+    | Typed_ast.Nd_ge (l, r) -> gen l @ gen r @ cmp_gen "ge"
   in
-  let gen_function (function_def : Ast.function_def) : string list =
+  let gen_function (function_def : Typed_ast.function_def) : string list =
     let stack_size = function_def.num_vars * 8 in
     let arg_regs = ["rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9"] in
     if Int.(List.length function_def.params > List.length arg_regs) then

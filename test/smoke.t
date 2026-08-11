@@ -235,10 +235,20 @@ Pointers
   $ ./tmp
   [3]
 
-  $ mayocc 'int main() { int a; int p; a=3; p=&a; *p=5; return a; }' > tmp.s
+  $ mayocc 'int main() { int a; int *p; a=3; p=&a; *p=5; return a; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp
   [5]
+
+  $ mayocc 'int main() { int a; int *p; int **pp; a=3; p=&a; pp=&p; return **pp; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ mayocc 'int *identity(int *p) { return p; } int main() { int x; int *p; x=42; p=identity(&x); return *p; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
 
   $ mayocc 'int main() { int i; for (i=0; i<3; i=i+1) 0; i; }' > tmp.s
   $ cc -o tmp tmp.s

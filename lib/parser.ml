@@ -4,17 +4,26 @@ type parse_result = {
   functions : Ast.function_def list;
 }
 
-let parse_function_body (tok : Tokenizer.token list ref) (params : string list) :
+let parse_type (tok : Tokenizer.token list ref) : Ast.typ =
+  if not (Tokenizer.consume_int tok) then Stdlib.failwith "int expected";
+  let rec pointers typ =
+    if Tokenizer.consume tok "*" then pointers (Ast.Ty_ptr typ) else typ
+  in
+  pointers Ast.Ty_int
+
+let parse_function_body (tok : Tokenizer.token list ref)
+    (params : (string * Ast.typ) list) (return_type : Ast.typ) :
     Ast.function_def =
   let offsets = ref (Map.empty (module String)) in
   let next_offset = ref 8 in
   let num_vars = ref 0 in
-  let declare_offset name =
+  let locals = ref [] in
+  let declare_offset name typ =
     if Map.mem !offsets name then
       Stdlib.failwith (Printf.sprintf "duplicate variable: %s" name)
     else begin
       let offset = !next_offset in
-      offsets := Map.set !offsets ~key:name ~data:offset;
+      offsets := Map.set !offsets ~key:name ~data:(offset, typ);
       next_offset := offset + 8;
       num_vars := !num_vars + 1;
       offset
@@ -22,10 +31,10 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
   in
   let find_offset name =
     match Map.find !offsets name with
-    | Some offset -> offset
+    | Some (offset, typ) -> offset, typ
     | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name)
   in
-  List.iter params ~f:(fun name -> ignore (declare_offset name : int));
+  List.iter params ~f:(fun (name, typ) -> ignore (declare_offset name typ : int));
   let expect_ident () =
     match Tokenizer.consume_ident tok with
     | Some name -> name
@@ -71,8 +80,11 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
   and unary () =
     if Tokenizer.consume tok "+" then unary ()
     else if Tokenizer.consume tok "-" then Ast.Nd_sub (Ast.Nd_num 0, unary ())
-    else if Tokenizer.consume tok "&" then Ast.Nd_addr (unary ())
-    else if Tokenizer.consume tok "*" then Ast.Nd_deref (unary ())
+    else if Tokenizer.consume tok "&" then begin
+      Ast.Nd_addr (unary ())
+    end else if Tokenizer.consume tok "*" then begin
+      Ast.Nd_deref (unary ())
+    end
     else primary ()
   and primary () =
     if Tokenizer.consume tok "(" then
@@ -99,7 +111,8 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
           in
           Ast.Nd_funcall (name, args)
         end else
-          Ast.Nd_lvar (name, find_offset name)
+          let offset, _ = find_offset name in
+          Ast.Nd_lvar (name, offset)
       | None -> Ast.Nd_num (Tokenizer.expect_number tok)
   and stmt () =
     if Tokenizer.consume tok "{" then begin
@@ -109,9 +122,9 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
       done;
       Ast.Nd_block (List.rev !nodes)
     end else if Tokenizer.consume_return tok then begin
-      let node = Ast.Nd_return (expr ()) in
+      let expression = expr () in
       Tokenizer.expect tok ";";
-      node
+      Ast.Nd_return expression
     end else if Tokenizer.consume_if tok then begin
       Tokenizer.expect tok "(";
       let cond = expr () in
@@ -160,9 +173,16 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
   Tokenizer.expect tok "{";
   let rec declarations () =
     if Tokenizer.consume_int tok then begin
+      let typ =
+        let rec pointers typ =
+          if Tokenizer.consume tok "*" then pointers (Ast.Ty_ptr typ) else typ
+        in
+        pointers Ast.Ty_int
+      in
       let name = expect_ident () in
       Tokenizer.expect tok ";";
-      ignore (declare_offset name : int);
+      ignore (declare_offset name typ : int);
+      locals := (name, typ) :: !locals;
       declarations ()
     end
   in
@@ -172,34 +192,34 @@ let parse_function_body (tok : Tokenizer.token list ref) (params : string list) 
     nodes := stmt () :: !nodes
   done;
   let body = List.rev !nodes in
-  {name = ""; params; body; num_vars = !num_vars}
+  {name = ""; params; return_type; locals = List.rev !locals; body; num_vars = !num_vars}
 
 let parse_ident (tok : Tokenizer.token list ref) : string =
   match Tokenizer.consume_ident tok with
   | Some name -> name
   | None -> Stdlib.failwith "identifier expected"
 
-let parse_params (tok : Tokenizer.token list ref) : string list =
+let parse_params (tok : Tokenizer.token list ref) : (string * Ast.typ) list =
   if Tokenizer.consume tok ")" then []
   else begin
     let rec loop params =
-      if not (Tokenizer.consume_int tok) then Stdlib.failwith "int expected";
+      let typ = parse_type tok in
       let name = parse_ident tok in
-      if Tokenizer.consume tok "," then loop (name :: params)
+      if Tokenizer.consume tok "," then loop ((name, typ) :: params)
       else begin
         Tokenizer.expect tok ")";
-        List.rev (name :: params)
+        List.rev ((name, typ) :: params)
       end
     in
     loop []
   end
 
 let parse_function (tok : Tokenizer.token list ref) : Ast.function_def =
-  if not (Tokenizer.consume_int tok) then Stdlib.failwith "int expected";
+  let return_type = parse_type tok in
   let name = parse_ident tok in
   Tokenizer.expect tok "(";
   let params = parse_params tok in
-  let function_def = parse_function_body tok params in
+  let function_def = parse_function_body tok params return_type in
   {function_def with name}
 
 let parse (tokens : Tokenizer.token list) : parse_result =

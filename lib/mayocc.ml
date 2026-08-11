@@ -12,7 +12,8 @@ let compile (input : string) : string =
     try Parser.parse tokens with
     | Tokenizer.Error (pos, msg) -> Stdlib.failwith (format_error input pos msg)
   in
-  let body = Codegen.codegen functions in
+  let typed_functions = Typecheck.typecheck functions in
+  let body = Codegen.codegen typed_functions in
   String.concat ~sep:"\n"
     ([ ".intel_syntax noprefix"
      ; ".globl main"
