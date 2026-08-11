@@ -86,4 +86,5 @@ type function_def =
   ; locals : (string * typ) list
   ; body : stmt list
   ; num_vars : int
+  ; stack_size : int
   }

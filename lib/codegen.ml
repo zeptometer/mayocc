@@ -17,6 +17,28 @@ let codegen (functions : Typed_ast.function_def list) : string list =
     label_counter := n + 1;
     n
   in
+  let size_of = function
+    | Ast.Ty_int -> 4
+    | Ast.Ty_ptr _ -> 8
+  in
+  let pointer_offset_code (left : Typed_ast.expr) (right : Typed_ast.expr) =
+    match Typed_ast.type_of left, Typed_ast.type_of right with
+    | Ast.Ty_ptr pointee, Ast.Ty_int ->
+      [ Printf.sprintf "        imul rdi, %d" (size_of pointee) ]
+    | Ast.Ty_int, Ast.Ty_ptr pointee ->
+      [ Printf.sprintf "        imul rax, %d" (size_of pointee) ]
+    | _ -> []
+  in
+  let load_code typ =
+    match typ with
+    | Ast.Ty_int -> [ "        movsxd rax, dword ptr [rax]" ]
+    | Ast.Ty_ptr _ -> [ "        mov rax, qword ptr [rax]" ]
+  in
+  let store_code typ =
+    match typ with
+    | Ast.Ty_int -> [ "        mov dword ptr [rax], edi" ]
+    | Ast.Ty_ptr _ -> [ "        mov qword ptr [rax], rdi" ]
+  in
   let rec gen_lval (node : Typed_ast.expr) =
     match node with
     | Typed_ast.Nd_lvar { offset; _ } ->
@@ -30,10 +52,16 @@ let codegen (functions : Typed_ast.function_def list) : string list =
     match node with
     | Typed_ast.Nd_num { value = n; _ } -> [ Printf.sprintf "        push %d" n ]
     | Typed_ast.Nd_lvar _ ->
-      gen_lval node @ [ "        pop rax"; "        mov rax, [rax]"; "        push rax" ]
+      gen_lval node
+      @ [ "        pop rax" ]
+      @ load_code (Typed_ast.type_of node)
+      @ [ "        push rax" ]
     | Typed_ast.Nd_addr { operand = e; _ } -> gen_lval e
     | Typed_ast.Nd_deref _ ->
-      gen_lval node @ [ "        pop rax"; "        mov rax, [rax]"; "        push rax" ]
+      gen_lval node
+      @ [ "        pop rax" ]
+      @ load_code (Typed_ast.type_of node)
+      @ [ "        push rax" ]
     | Typed_ast.Nd_funcall { name; args; _ } ->
       let arg_regs = [ "rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9" ] in
       if Int.(List.length args > List.length arg_regs)
@@ -61,27 +89,21 @@ let codegen (functions : Typed_ast.function_def list) : string list =
     | Typed_ast.Nd_assign { lhs; rhs; _ } ->
       gen_lval lhs
       @ gen_expr rhs
-      @ [ "        pop rdi"
-        ; "        pop rax"
-        ; "        mov [rax], rdi"
-        ; "        push rdi"
-        ]
+      @ [ "        pop rdi"; "        pop rax" ]
+      @ store_code (Typed_ast.type_of lhs)
+      @ [ "        push rdi" ]
     | Typed_ast.Nd_add { left = l; right = r; _ } ->
       gen_expr l
       @ gen_expr r
-      @ [ "        pop rdi"
-        ; "        pop rax"
-        ; "        add rax, rdi"
-        ; "        push rax"
-        ]
+      @ [ "        pop rdi"; "        pop rax" ]
+      @ pointer_offset_code l r
+      @ [ "        add rax, rdi"; "        push rax" ]
     | Typed_ast.Nd_sub { left = l; right = r; _ } ->
       gen_expr l
       @ gen_expr r
-      @ [ "        pop rdi"
-        ; "        pop rax"
-        ; "        sub rax, rdi"
-        ; "        push rax"
-        ]
+      @ [ "        pop rdi"; "        pop rax" ]
+      @ pointer_offset_code l r
+      @ [ "        sub rax, rdi"; "        push rax" ]
     | Typed_ast.Nd_mul { left = l; right = r; _ } ->
       gen_expr l
       @ gen_expr r
@@ -174,13 +196,29 @@ let codegen (functions : Typed_ast.function_def list) : string list =
       @ [ "        push 0" ]
   in
   let gen_function (function_def : Typed_ast.function_def) : string list =
-    let stack_size = function_def.num_vars * 8 in
+    let stack_size = function_def.stack_size in
     let arg_regs = [ "rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9" ] in
+    let param_regs =
+      [ "rdi", "edi"; "rsi", "esi"; "rdx", "edx"; "rcx", "ecx"; "r8", "r8d"; "r9", "r9d" ]
+    in
     if Int.(List.length function_def.params > List.length arg_regs)
     then Stdlib.failwith "too many function parameters";
+    let rec parameter_offsets offset = function
+      | [] -> []
+      | (_, typ) :: params ->
+        let offset = offset + size_of typ in
+        offset :: parameter_offsets offset params
+    in
+    let parameter_offsets = parameter_offsets 8 function_def.params in
     let params =
-      List.mapi function_def.params ~f:(fun i _ ->
-        Printf.sprintf "        mov [rbp-%d], %s" ((i + 1) * 8) (List.nth_exn arg_regs i))
+      List.mapi parameter_offsets ~f:(fun i offset ->
+        let _, typ = List.nth_exn function_def.params i in
+        let register, int_register = List.nth_exn param_regs i in
+        match typ with
+        | Ast.Ty_int ->
+          Printf.sprintf "        mov dword ptr [rbp-%d], %s" offset int_register
+        | Ast.Ty_ptr _ ->
+          Printf.sprintf "        mov qword ptr [rbp-%d], %s" offset register)
     in
     let body =
       List.concat_map

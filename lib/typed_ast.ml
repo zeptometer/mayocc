@@ -125,4 +125,5 @@ type function_def =
   ; locals : (string * Ast.typ) list
   ; body : stmt list
   ; num_vars : int
+  ; stack_size : int
   }

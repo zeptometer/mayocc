@@ -181,6 +181,7 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
     ; locals = function_def.locals
     ; body
     ; num_vars = function_def.num_vars
+    ; stack_size = function_def.stack_size
     }
   in
   List.map functions ~f:check_function

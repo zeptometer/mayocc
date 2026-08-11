@@ -250,6 +250,30 @@ Pointers
   $ ./tmp
   [42]
 
+  $ # Adding one to an int* advances by sizeof(int), which is 4 bytes.
+  $ mayocc 'int main() { int a; int b; int *p; a=3; b=5; p=&b; p=p+1; return *p; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ # Subtracting one from an int* moves back by sizeof(int), which is 4 bytes.
+  $ mayocc 'int main() { int a; int b; int *p; a=3; b=5; p=&a; p=p-1; return *p; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [5]
+
+  $ # Integer-plus-pointer addition also scales the integer by sizeof(int).
+  $ mayocc 'int main() { int a; int b; int *p; a=3; b=5; p=&b; p=1+p; return *p; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ # Adding one to an int** advances by sizeof(int*), which is 8 bytes.
+  $ mayocc 'int main() { int a; int b; int *p; int *q; int **pp; a=3; b=5; p=&a; q=&b; pp=&q; return **(pp+1); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
   $ mayocc 'int main() { int i; for (i=0; i<3; i=i+1) 0; i; }' > tmp.s
   $ cc -o tmp tmp.s
   $ ./tmp

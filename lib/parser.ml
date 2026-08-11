@@ -16,6 +16,10 @@ let parse_function_body
       (return_type : Ast.typ)
   : Ast.function_def
   =
+  let size_of = function
+    | Ast.Ty_int -> 4
+    | Ast.Ty_ptr _ -> 8
+  in
   let offsets = ref (Map.empty (module String)) in
   let next_offset = ref 8 in
   let num_vars = ref 0 in
@@ -24,9 +28,9 @@ let parse_function_body
     if Map.mem !offsets name
     then Stdlib.failwith (Printf.sprintf "duplicate variable: %s" name)
     else (
-      let offset = !next_offset in
+      let offset = !next_offset + size_of typ in
       offsets := Map.set !offsets ~key:name ~data:(offset, typ);
-      next_offset := offset + 8;
+      next_offset := offset;
       num_vars := !num_vars + 1;
       offset)
   in
@@ -209,12 +213,14 @@ let parse_function_body
     nodes := stmt () :: !nodes
   done;
   let body = List.rev !nodes in
+  let stack_size = (!next_offset + 7) / 8 * 8 in
   { name = ""
   ; params
   ; return_type
   ; locals = List.rev !locals
   ; body
   ; num_vars = !num_vars
+  ; stack_size
   }
 ;;
 
