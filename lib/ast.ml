@@ -2,34 +2,88 @@ type typ =
   | Ty_int
   | Ty_ptr of typ
 
-type node =
-  | Nd_num of int
-  | Nd_add of node * node
-  | Nd_sub of node * node
-  | Nd_mul of node * node
-  | Nd_div of node * node
-  | Nd_eq of node * node
-  | Nd_ne of node * node
-  | Nd_lt of node * node
-  | Nd_le of node * node
-  | Nd_gt of node * node
-  | Nd_ge of node * node
-  | Nd_lvar of string * int
-  | Nd_addr of node
-  | Nd_deref of node
-  | Nd_funcall of string * node list
-  | Nd_assign of node * node
-  | Nd_return of node
-  | Nd_if of node * node * node option
-  | Nd_while of node * node
-  | Nd_for of node option * node option * node option * node
-  | Nd_block of node list
+type expr =
+  | Nd_num of { value : int }
+  | Nd_add of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_sub of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_mul of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_div of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_eq of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_ne of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_lt of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_le of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_gt of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_ge of
+      { left : expr
+      ; right : expr
+      }
+  | Nd_lvar of
+      { name : string
+      ; offset : int
+      }
+  | Nd_addr of { operand : expr }
+  | Nd_deref of { operand : expr }
+  | Nd_funcall of
+      { name : string
+      ; args : expr list
+      }
+  | Nd_assign of
+      { lhs : expr
+      ; rhs : expr
+      }
 
-type function_def = {
-  name : string;
-  params : (string * typ) list;
-  return_type : typ;
-  locals : (string * typ) list;
-  body : node list;
-  num_vars : int;
-}
+type stmt =
+  | Stmt_expr of { expr : expr }
+  | Stmt_return of { expr : expr }
+  | Stmt_if of
+      { condition : expr
+      ; then_branch : stmt
+      ; else_branch : stmt option
+      }
+  | Stmt_while of
+      { condition : expr
+      ; body : stmt
+      }
+  | Stmt_for of
+      { init : expr option
+      ; condition : expr option
+      ; increment : expr option
+      ; body : stmt
+      }
+  | Stmt_block of { statements : stmt list }
+
+type function_def =
+  { name : string
+  ; params : (string * typ) list
+  ; return_type : typ
+  ; locals : (string * typ) list
+  ; body : stmt list
+  ; num_vars : int
+  }

@@ -1,8 +1,6 @@
 open! Base
 
-type parse_result = {
-  functions : Ast.function_def list;
-}
+type parse_result = { functions : Ast.function_def list }
 
 let parse_type (tok : Tokenizer.token list ref) : Ast.typ =
   if not (Tokenizer.consume_int tok) then Stdlib.failwith "int expected";
@@ -10,24 +8,27 @@ let parse_type (tok : Tokenizer.token list ref) : Ast.typ =
     if Tokenizer.consume tok "*" then pointers (Ast.Ty_ptr typ) else typ
   in
   pointers Ast.Ty_int
+;;
 
-let parse_function_body (tok : Tokenizer.token list ref)
-    (params : (string * Ast.typ) list) (return_type : Ast.typ) :
-    Ast.function_def =
+let parse_function_body
+      (tok : Tokenizer.token list ref)
+      (params : (string * Ast.typ) list)
+      (return_type : Ast.typ)
+  : Ast.function_def
+  =
   let offsets = ref (Map.empty (module String)) in
   let next_offset = ref 8 in
   let num_vars = ref 0 in
   let locals = ref [] in
   let declare_offset name typ =
-    if Map.mem !offsets name then
-      Stdlib.failwith (Printf.sprintf "duplicate variable: %s" name)
-    else begin
+    if Map.mem !offsets name
+    then Stdlib.failwith (Printf.sprintf "duplicate variable: %s" name)
+    else (
       let offset = !next_offset in
       offsets := Map.set !offsets ~key:name ~data:(offset, typ);
       next_offset := offset + 8;
       num_vars := !num_vars + 1;
-      offset
-    end
+      offset)
   in
   let find_offset name =
     match Map.find !offsets name with
@@ -43,136 +44,153 @@ let parse_function_body (tok : Tokenizer.token list ref)
   let rec expr () = assign ()
   and assign () =
     let node = equality () in
-    if Tokenizer.consume tok "=" then
-      Ast.Nd_assign (node, assign ())
-    else
-      node
+    if Tokenizer.consume tok "="
+    then Ast.Nd_assign { lhs = node; rhs = assign () }
+    else node
   and equality () =
     let rec loop node =
-      if Tokenizer.consume tok "==" then loop (Ast.Nd_eq (node, relational ()))
-      else if Tokenizer.consume tok "!=" then loop (Ast.Nd_ne (node, relational ()))
+      if Tokenizer.consume tok "=="
+      then loop (Ast.Nd_eq { left = node; right = relational () })
+      else if Tokenizer.consume tok "!="
+      then loop (Ast.Nd_ne { left = node; right = relational () })
       else node
     in
     loop (relational ())
   and relational () =
     let rec loop node =
-      if Tokenizer.consume tok "<" then loop (Ast.Nd_lt (node, add ()))
-      else if Tokenizer.consume tok "<=" then loop (Ast.Nd_le (node, add ()))
-      else if Tokenizer.consume tok ">" then loop (Ast.Nd_gt (node, add ()))
-      else if Tokenizer.consume tok ">=" then loop (Ast.Nd_ge (node, add ()))
+      if Tokenizer.consume tok "<"
+      then loop (Ast.Nd_lt { left = node; right = add () })
+      else if Tokenizer.consume tok "<="
+      then loop (Ast.Nd_le { left = node; right = add () })
+      else if Tokenizer.consume tok ">"
+      then loop (Ast.Nd_gt { left = node; right = add () })
+      else if Tokenizer.consume tok ">="
+      then loop (Ast.Nd_ge { left = node; right = add () })
       else node
     in
     loop (add ())
   and add () =
     let rec loop node =
-      if Tokenizer.consume tok "+" then loop (Ast.Nd_add (node, mul ()))
-      else if Tokenizer.consume tok "-" then loop (Ast.Nd_sub (node, mul ()))
+      if Tokenizer.consume tok "+"
+      then loop (Ast.Nd_add { left = node; right = mul () })
+      else if Tokenizer.consume tok "-"
+      then loop (Ast.Nd_sub { left = node; right = mul () })
       else node
     in
     loop (mul ())
   and mul () =
     let rec loop node =
-      if Tokenizer.consume tok "*" then loop (Ast.Nd_mul (node, unary ()))
-      else if Tokenizer.consume tok "/" then loop (Ast.Nd_div (node, unary ()))
+      if Tokenizer.consume tok "*"
+      then loop (Ast.Nd_mul { left = node; right = unary () })
+      else if Tokenizer.consume tok "/"
+      then loop (Ast.Nd_div { left = node; right = unary () })
       else node
     in
     loop (unary ())
   and unary () =
-    if Tokenizer.consume tok "+" then unary ()
-    else if Tokenizer.consume tok "-" then Ast.Nd_sub (Ast.Nd_num 0, unary ())
-    else if Tokenizer.consume tok "&" then begin
-      Ast.Nd_addr (unary ())
-    end else if Tokenizer.consume tok "*" then begin
-      Ast.Nd_deref (unary ())
-    end
+    if Tokenizer.consume tok "+"
+    then unary ()
+    else if Tokenizer.consume tok "-"
+    then Ast.Nd_sub { left = Ast.Nd_num { value = 0 }; right = unary () }
+    else if Tokenizer.consume tok "&"
+    then Ast.Nd_addr { operand = unary () }
+    else if Tokenizer.consume tok "*"
+    then Ast.Nd_deref { operand = unary () }
     else primary ()
   and primary () =
-    if Tokenizer.consume tok "(" then
+    if Tokenizer.consume tok "("
+    then (
       let node = expr () in
       Tokenizer.expect tok ")";
-      node
-    else
+      node)
+    else (
       match Tokenizer.consume_ident tok with
       | Some name ->
-        if Tokenizer.consume tok "(" then begin
+        if Tokenizer.consume tok "("
+        then (
           let args =
-            if Tokenizer.consume tok ")" then []
-            else begin
+            if Tokenizer.consume tok ")"
+            then []
+            else (
               let rec loop args =
                 let arg = expr () in
-                if Tokenizer.consume tok "," then loop (arg :: args)
-                else begin
+                if Tokenizer.consume tok ","
+                then loop (arg :: args)
+                else (
                   Tokenizer.expect tok ")";
-                  List.rev (arg :: args)
-                end
+                  List.rev (arg :: args))
               in
-              loop []
-            end
+              loop [])
           in
-          Ast.Nd_funcall (name, args)
-        end else
+          Ast.Nd_funcall { name; args })
+        else (
           let offset, _ = find_offset name in
-          Ast.Nd_lvar (name, offset)
-      | None -> Ast.Nd_num (Tokenizer.expect_number tok)
+          Ast.Nd_lvar { name; offset })
+      | None -> Ast.Nd_num { value = Tokenizer.expect_number tok })
   and stmt () =
-    if Tokenizer.consume tok "{" then begin
+    if Tokenizer.consume tok "{"
+    then (
       let nodes = ref [] in
       while not (Tokenizer.consume tok "}") do
         nodes := stmt () :: !nodes
       done;
-      Ast.Nd_block (List.rev !nodes)
-    end else if Tokenizer.consume_return tok then begin
+      Ast.Stmt_block { statements = List.rev !nodes })
+    else if Tokenizer.consume_return tok
+    then (
       let expression = expr () in
       Tokenizer.expect tok ";";
-      Ast.Nd_return expression
-    end else if Tokenizer.consume_if tok then begin
+      Ast.Stmt_return { expr = expression })
+    else if Tokenizer.consume_if tok
+    then (
       Tokenizer.expect tok "(";
       let cond = expr () in
       Tokenizer.expect tok ")";
       let then_body = stmt () in
       let else_body = if Tokenizer.consume_else tok then Some (stmt ()) else None in
-      Ast.Nd_if (cond, then_body, else_body)
-    end else if Tokenizer.consume_while tok then begin
+      Ast.Stmt_if { condition = cond; then_branch = then_body; else_branch = else_body })
+    else if Tokenizer.consume_while tok
+    then (
       Tokenizer.expect tok "(";
       let cond = expr () in
       Tokenizer.expect tok ")";
-      Ast.Nd_while (cond, stmt ())
-    end else if Tokenizer.consume_for tok then begin
+      Ast.Stmt_while { condition = cond; body = stmt () })
+    else if Tokenizer.consume_for tok
+    then (
       Tokenizer.expect tok "(";
       let init =
-        if Tokenizer.consume tok ";" then None
-        else begin
+        if Tokenizer.consume tok ";"
+        then None
+        else (
           let n = expr () in
           Tokenizer.expect tok ";";
-          Some n
-        end
+          Some n)
       in
       let cond =
-        if Tokenizer.consume tok ";" then None
-        else begin
+        if Tokenizer.consume tok ";"
+        then None
+        else (
           let n = expr () in
           Tokenizer.expect tok ";";
-          Some n
-        end
+          Some n)
       in
       let inc =
-        if Tokenizer.consume tok ")" then None
-        else begin
+        if Tokenizer.consume tok ")"
+        then None
+        else (
           let n = expr () in
           Tokenizer.expect tok ")";
-          Some n
-        end
+          Some n)
       in
-      Ast.Nd_for (init, cond, inc, stmt ())
-    end else begin
+      Ast.Stmt_for { init; condition = cond; increment = inc; body = stmt () })
+    else (
       let node = assign () in
       Tokenizer.expect tok ";";
-      node
-    end
+      Ast.Stmt_expr { expr = node })
   in
   Tokenizer.expect tok "{";
   let rec declarations () =
-    if Tokenizer.consume_int tok then begin
+    if Tokenizer.consume_int tok
+    then (
       let typ =
         let rec pointers typ =
           if Tokenizer.consume tok "*" then pointers (Ast.Ty_ptr typ) else typ
@@ -183,8 +201,7 @@ let parse_function_body (tok : Tokenizer.token list ref)
       Tokenizer.expect tok ";";
       ignore (declare_offset name typ : int);
       locals := (name, typ) :: !locals;
-      declarations ()
-    end
+      declarations ())
   in
   declarations ();
   let nodes = ref [] in
@@ -192,27 +209,36 @@ let parse_function_body (tok : Tokenizer.token list ref)
     nodes := stmt () :: !nodes
   done;
   let body = List.rev !nodes in
-  {name = ""; params; return_type; locals = List.rev !locals; body; num_vars = !num_vars}
+  { name = ""
+  ; params
+  ; return_type
+  ; locals = List.rev !locals
+  ; body
+  ; num_vars = !num_vars
+  }
+;;
 
 let parse_ident (tok : Tokenizer.token list ref) : string =
   match Tokenizer.consume_ident tok with
   | Some name -> name
   | None -> Stdlib.failwith "identifier expected"
+;;
 
 let parse_params (tok : Tokenizer.token list ref) : (string * Ast.typ) list =
-  if Tokenizer.consume tok ")" then []
-  else begin
+  if Tokenizer.consume tok ")"
+  then []
+  else (
     let rec loop params =
       let typ = parse_type tok in
       let name = parse_ident tok in
-      if Tokenizer.consume tok "," then loop ((name, typ) :: params)
-      else begin
+      if Tokenizer.consume tok ","
+      then loop ((name, typ) :: params)
+      else (
         Tokenizer.expect tok ")";
-        List.rev ((name, typ) :: params)
-      end
+        List.rev ((name, typ) :: params))
     in
-    loop []
-  end
+    loop [])
+;;
 
 let parse_function (tok : Tokenizer.token list ref) : Ast.function_def =
   let return_type = parse_type tok in
@@ -220,7 +246,8 @@ let parse_function (tok : Tokenizer.token list ref) : Ast.function_def =
   Tokenizer.expect tok "(";
   let params = parse_params tok in
   let function_def = parse_function_body tok params return_type in
-  {function_def with name}
+  { function_def with name }
+;;
 
 let parse (tokens : Tokenizer.token list) : parse_result =
   let tok = ref tokens in
@@ -228,4 +255,5 @@ let parse (tokens : Tokenizer.token list) : parse_result =
   while not (Tokenizer.at_eof tok) do
     functions := parse_function tok :: !functions
   done;
-  {functions = List.rev !functions}
+  { functions = List.rev !functions }
+;;

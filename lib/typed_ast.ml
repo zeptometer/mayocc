@@ -1,38 +1,128 @@
 open! Base
 
-type node = {
-  typ : Ast.typ;
-  desc : desc;
-}
+type expr =
+  | Nd_num of
+      { typ : Ast.typ
+      ; value : int
+      }
+  | Nd_add of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_sub of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_mul of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_div of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_eq of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_ne of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_lt of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_le of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_gt of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_ge of
+      { typ : Ast.typ
+      ; left : expr
+      ; right : expr
+      }
+  | Nd_lvar of
+      { typ : Ast.typ
+      ; name : string
+      ; offset : int
+      }
+  | Nd_addr of
+      { typ : Ast.typ
+      ; operand : expr
+      }
+  | Nd_deref of
+      { typ : Ast.typ
+      ; operand : expr
+      }
+  | Nd_funcall of
+      { typ : Ast.typ
+      ; name : string
+      ; args : expr list
+      }
+  | Nd_assign of
+      { typ : Ast.typ
+      ; lhs : expr
+      ; rhs : expr
+      }
 
-and desc =
-  | Nd_num of int
-  | Nd_add of node * node
-  | Nd_sub of node * node
-  | Nd_mul of node * node
-  | Nd_div of node * node
-  | Nd_eq of node * node
-  | Nd_ne of node * node
-  | Nd_lt of node * node
-  | Nd_le of node * node
-  | Nd_gt of node * node
-  | Nd_ge of node * node
-  | Nd_lvar of string * int
-  | Nd_addr of node
-  | Nd_deref of node
-  | Nd_funcall of string * node list
-  | Nd_assign of node * node
-  | Nd_return of node
-  | Nd_if of node * node * node option
-  | Nd_while of node * node
-  | Nd_for of node option * node option * node option * node
-  | Nd_block of node list
+let type_of = function
+  | Nd_num { typ; _ }
+  | Nd_add { typ; _ }
+  | Nd_sub { typ; _ }
+  | Nd_mul { typ; _ }
+  | Nd_div { typ; _ }
+  | Nd_eq { typ; _ }
+  | Nd_ne { typ; _ }
+  | Nd_lt { typ; _ }
+  | Nd_le { typ; _ }
+  | Nd_gt { typ; _ }
+  | Nd_ge { typ; _ }
+  | Nd_lvar { typ; _ }
+  | Nd_addr { typ; _ }
+  | Nd_deref { typ; _ }
+  | Nd_funcall { typ; _ }
+  | Nd_assign { typ; _ } -> typ
+;;
 
-type function_def = {
-  name : string;
-  params : (string * Ast.typ) list;
-  return_type : Ast.typ;
-  locals : (string * Ast.typ) list;
-  body : node list;
-  num_vars : int;
-}
+type stmt =
+  | Stmt_expr of { expr : expr }
+  | Stmt_return of { expr : expr }
+  | Stmt_if of
+      { condition : expr
+      ; then_branch : stmt
+      ; else_branch : stmt option
+      }
+  | Stmt_while of
+      { condition : expr
+      ; body : stmt
+      }
+  | Stmt_for of
+      { init : expr option
+      ; condition : expr option
+      ; increment : expr option
+      ; body : stmt
+      }
+  | Stmt_block of { statements : stmt list }
+
+type function_def =
+  { name : string
+  ; params : (string * Ast.typ) list
+  ; return_type : Ast.typ
+  ; locals : (string * Ast.typ) list
+  ; body : stmt list
+  ; num_vars : int
+  }
