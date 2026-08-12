@@ -17,23 +17,19 @@ let codegen (functions : Typed_ast.function_def list) : string list =
     label_counter := n + 1;
     n
   in
-  let size_of = function
-    | Ast.Ty_int -> 4
-    | Ast.Ty_ptr _ -> 8
-  in
   let pointer_offset_code (left : Typed_ast.expr) (right : Typed_ast.expr) =
     match Typed_ast.type_of left, Typed_ast.type_of right with
-    | Ast.Ty_ptr pointee, Ast.Ty_int ->
-      [ Printf.sprintf "        imul rdi, %d" (size_of pointee) ]
-    | Ast.Ty_int, Ast.Ty_ptr pointee ->
-      [ Printf.sprintf "        imul rax, %d" (size_of pointee) ]
+    | Type.Ty_ptr pointee, Type.Ty_int ->
+      [ Printf.sprintf "        imul rdi, %d" (Type.size_of pointee) ]
+    | Type.Ty_int, Type.Ty_ptr pointee ->
+      [ Printf.sprintf "        imul rax, %d" (Type.size_of pointee) ]
     | _ -> []
   in
   let pointer_difference_code (left : Typed_ast.expr) (right : Typed_ast.expr) =
     match Typed_ast.type_of left, Typed_ast.type_of right with
-    | Ast.Ty_ptr pointee, Ast.Ty_ptr _ ->
+    | Type.Ty_ptr pointee, Type.Ty_ptr _ ->
       [ "        sub rax, rdi"
-      ; Printf.sprintf "        mov rdi, %d" (size_of pointee)
+      ; Printf.sprintf "        mov rdi, %d" (Type.size_of pointee)
       ; "        cqo"
       ; "        idiv rdi"
       ]
@@ -41,13 +37,13 @@ let codegen (functions : Typed_ast.function_def list) : string list =
   in
   let load_code typ =
     match typ with
-    | Ast.Ty_int -> [ "        movsxd rax, dword ptr [rax]" ]
-    | Ast.Ty_ptr _ -> [ "        mov rax, qword ptr [rax]" ]
+    | Type.Ty_int -> [ "        movsxd rax, dword ptr [rax]" ]
+    | Type.Ty_ptr _ -> [ "        mov rax, qword ptr [rax]" ]
   in
   let store_code typ =
     match typ with
-    | Ast.Ty_int -> [ "        mov dword ptr [rax], edi" ]
-    | Ast.Ty_ptr _ -> [ "        mov qword ptr [rax], rdi" ]
+    | Type.Ty_int -> [ "        mov dword ptr [rax], edi" ]
+    | Type.Ty_ptr _ -> [ "        mov qword ptr [rax], rdi" ]
   in
   let rec gen_lval (node : Typed_ast.expr) =
     match node with
@@ -216,7 +212,7 @@ let codegen (functions : Typed_ast.function_def list) : string list =
     let rec parameter_offsets offset = function
       | [] -> []
       | (_, typ) :: params ->
-        let offset = offset + size_of typ in
+        let offset = offset + Type.size_of typ in
         offset :: parameter_offsets offset params
     in
     let parameter_offsets = parameter_offsets 8 function_def.params in
@@ -225,9 +221,9 @@ let codegen (functions : Typed_ast.function_def list) : string list =
         let _, typ = List.nth_exn function_def.params i in
         let register, int_register = List.nth_exn param_regs i in
         match typ with
-        | Ast.Ty_int ->
+        | Type.Ty_int ->
           Printf.sprintf "        mov dword ptr [rbp-%d], %s" offset int_register
-        | Ast.Ty_ptr _ ->
+        | Type.Ty_ptr _ ->
           Printf.sprintf "        mov qword ptr [rbp-%d], %s" offset register)
     in
     let body =

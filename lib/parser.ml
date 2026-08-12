@@ -2,24 +2,20 @@ open! Base
 
 type parse_result = { functions : Ast.function_def list }
 
-let parse_type (tok : Tokenizer.token list ref) : Ast.typ =
+let parse_type (tok : Tokenizer.token list ref) : Type.typ =
   if not (Tokenizer.consume_int tok) then Stdlib.failwith "int expected";
   let rec pointers typ =
-    if Tokenizer.consume tok "*" then pointers (Ast.Ty_ptr typ) else typ
+    if Tokenizer.consume tok "*" then pointers (Type.Ty_ptr typ) else typ
   in
-  pointers Ast.Ty_int
+  pointers Type.Ty_int
 ;;
 
 let parse_function_body
       (tok : Tokenizer.token list ref)
-      (params : (string * Ast.typ) list)
-      (return_type : Ast.typ)
+      (params : (string * Type.typ) list)
+      (return_type : Type.typ)
   : Ast.function_def
   =
-  let size_of = function
-    | Ast.Ty_int -> 4
-    | Ast.Ty_ptr _ -> 8
-  in
   let offsets = ref (Map.empty (module String)) in
   let next_offset = ref 8 in
   let num_vars = ref 0 in
@@ -28,7 +24,7 @@ let parse_function_body
     if Map.mem !offsets name
     then Stdlib.failwith (Printf.sprintf "duplicate variable: %s" name)
     else (
-      let offset = !next_offset + size_of typ in
+      let offset = !next_offset + Type.size_of typ in
       offsets := Map.set !offsets ~key:name ~data:(offset, typ);
       next_offset := offset;
       num_vars := !num_vars + 1;
@@ -100,6 +96,8 @@ let parse_function_body
     then Ast.Nd_addr { operand = unary () }
     else if Tokenizer.consume tok "*"
     then Ast.Nd_deref { operand = unary () }
+    else if Tokenizer.consume_sizeof tok
+    then Ast.Nd_sizeof { operand = unary () }
     else primary ()
   and primary () =
     if Tokenizer.consume tok "("
@@ -197,9 +195,9 @@ let parse_function_body
     then (
       let typ =
         let rec pointers typ =
-          if Tokenizer.consume tok "*" then pointers (Ast.Ty_ptr typ) else typ
+          if Tokenizer.consume tok "*" then pointers (Type.Ty_ptr typ) else typ
         in
-        pointers Ast.Ty_int
+        pointers Type.Ty_int
       in
       let name = expect_ident () in
       Tokenizer.expect tok ";";
@@ -230,7 +228,7 @@ let parse_ident (tok : Tokenizer.token list ref) : string =
   | None -> Stdlib.failwith "identifier expected"
 ;;
 
-let parse_params (tok : Tokenizer.token list ref) : (string * Ast.typ) list =
+let parse_params (tok : Tokenizer.token list ref) : (string * Type.typ) list =
   if Tokenizer.consume tok ")"
   then []
   else (

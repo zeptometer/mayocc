@@ -250,6 +250,49 @@ Pointers
   $ ./tmp
   [42]
 
+Sizeof
+  $ # sizeof an integer expression is 4 bytes.
+  $ mayocc 'int main() { return sizeof(1); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [4]
+
+  $ # sizeof may be written without parentheses because it is a unary operator.
+  $ mayocc 'int main() { return sizeof 1; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [4]
+
+  $ # sizeof a pointer expression is 8 bytes.
+  $ mayocc 'int main() { int *p; return sizeof(p); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [8]
+
+  $ # sizeof dereferences the type without evaluating the operand.
+  $ mayocc 'int main() { int *p; return sizeof(*p); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [4]
+
+  $ # sizeof uses the type of the complete expression.
+  $ mayocc 'int main() { int *p; return sizeof(p+1); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [8]
+
+  $ # The operand of sizeof is not evaluated at runtime.
+  $ mayocc 'int main() { int x; x=7; return sizeof(x=3)+x; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [11]
+
+  $ # sizeof itself has int type.
+  $ mayocc 'int main() { return sizeof(sizeof(1)); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [4]
+
   $ # Adding one to an int* advances by sizeof(int), which is 4 bytes.
   $ mayocc 'int main() { int a; int b; int *p; a=3; b=5; p=&b; p=p+1; return *p; }' > tmp.s
   $ cc -o tmp tmp.s

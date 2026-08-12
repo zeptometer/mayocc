@@ -1,15 +1,5 @@
 open! Base
 
-let same_type left right =
-  let rec loop left right =
-    match left, right with
-    | Ast.Ty_int, Ast.Ty_int -> true
-    | Ast.Ty_ptr left, Ast.Ty_ptr right -> loop left right
-    | _ -> false
-  in
-  loop left right
-;;
-
 let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list =
   let signatures =
     List.fold
@@ -42,38 +32,43 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
       | Ast.Nd_deref { operand = expression } ->
         let checked = check_expr expression in
         (match Typed_ast.type_of checked with
-         | Ast.Ty_ptr typ -> Typed_ast.Nd_deref { typ; operand = checked }
-         | Ast.Ty_int -> Stdlib.failwith "cannot dereference an int")
+         | Type.Ty_ptr typ -> Typed_ast.Nd_deref { typ; operand = checked }
+         | Type.Ty_int -> Stdlib.failwith "cannot dereference an int")
       | _ -> Stdlib.failwith "not an lvalue"
     and check_expr = function
-      | Ast.Nd_num { value = n } -> Typed_ast.Nd_num { typ = Ast.Ty_int; value = n }
+      | Ast.Nd_num { value = n } -> Typed_ast.Nd_num { typ = Type.Ty_int; value = n }
       | Ast.Nd_lvar _ as expression -> check_lvalue expression
       | Ast.Nd_addr { operand = expression } ->
         let checked = check_lvalue expression in
         Typed_ast.Nd_addr
-          { typ = Ast.Ty_ptr (Typed_ast.type_of checked); operand = checked }
+          { typ = Type.Ty_ptr (Typed_ast.type_of checked); operand = checked }
       | Ast.Nd_deref { operand = expression } ->
         check_lvalue (Ast.Nd_deref { operand = expression })
+      | Ast.Nd_sizeof { operand = expression } ->
+        let checked = check_expr expression in
+        Typed_ast.Nd_num
+          { typ = Type.Ty_int; value = Type.size_of (Typed_ast.type_of checked) }
       | Ast.Nd_funcall { name; args } ->
         let checked_args = List.map args ~f:check_expr in
         let return_type, params =
           match Map.find signatures name with
           | Some called -> called.return_type, Some called.params
-          | None -> Ast.Ty_int, None
+          | None -> Type.Ty_int, None
         in
         (match params with
          | Some params when not Int.(List.length params = List.length checked_args) ->
            Stdlib.failwith (Printf.sprintf "wrong number of arguments for %s" name)
          | Some params ->
            List.iter2_exn params checked_args ~f:(fun (_, expected) actual ->
-             if not (same_type expected (Typed_ast.type_of actual))
+             if not (Type.equal expected (Typed_ast.type_of actual))
              then Stdlib.failwith (Printf.sprintf "argument type mismatch for %s" name))
          | None -> ());
         Typed_ast.Nd_funcall { typ = return_type; name; args = checked_args }
       | Ast.Nd_assign { lhs; rhs } ->
         let checked_lhs = check_lvalue lhs in
         let checked_rhs = check_expr rhs in
-        if not (same_type (Typed_ast.type_of checked_lhs) (Typed_ast.type_of checked_rhs))
+        if
+          not (Type.equal (Typed_ast.type_of checked_lhs) (Typed_ast.type_of checked_rhs))
         then Stdlib.failwith "assignment type mismatch";
         Typed_ast.Nd_assign
           { typ = Typed_ast.type_of checked_lhs; lhs = checked_lhs; rhs = checked_rhs }
@@ -82,12 +77,12 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
         let checked_right = check_expr right in
         let typ =
           match Typed_ast.type_of checked_left, Typed_ast.type_of checked_right with
-          | Ast.Ty_int, Ast.Ty_int -> Ast.Ty_int
-          | Ast.Ty_ptr _, Ast.Ty_int -> Typed_ast.type_of checked_left
-          | Ast.Ty_int, Ast.Ty_ptr _ -> Typed_ast.type_of checked_right
-          | Ast.Ty_ptr left_type, Ast.Ty_ptr right_type ->
+          | Type.Ty_int, Type.Ty_int -> Type.Ty_int
+          | Type.Ty_ptr _, Type.Ty_int -> Typed_ast.type_of checked_left
+          | Type.Ty_int, Type.Ty_ptr _ -> Typed_ast.type_of checked_right
+          | Type.Ty_ptr left_type, Type.Ty_ptr right_type ->
             (match expression with
-             | Ast.Nd_sub _ when same_type left_type right_type -> Ast.Ty_int
+             | Ast.Nd_sub _ when Type.equal left_type right_type -> Type.Ty_int
              | _ -> Stdlib.failwith "invalid pointer arithmetic")
         in
         let desc =
@@ -103,16 +98,16 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
         let checked_left = check_expr left in
         let checked_right = check_expr right in
         (match Typed_ast.type_of checked_left, Typed_ast.type_of checked_right with
-         | Ast.Ty_int, Ast.Ty_int -> ()
+         | Type.Ty_int, Type.Ty_int -> ()
          | _ -> Stdlib.failwith "arithmetic requires integers");
         let desc =
           match expression with
           | Ast.Nd_mul _ ->
             Typed_ast.Nd_mul
-              { typ = Ast.Ty_int; left = checked_left; right = checked_right }
+              { typ = Type.Ty_int; left = checked_left; right = checked_right }
           | Ast.Nd_div _ ->
             Typed_ast.Nd_div
-              { typ = Ast.Ty_int; left = checked_left; right = checked_right }
+              { typ = Type.Ty_int; left = checked_left; right = checked_right }
           | _ -> Stdlib.failwith "unreachable"
         in
         desc
@@ -126,28 +121,30 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
         let checked_right = check_expr right in
         if
           not
-            (same_type (Typed_ast.type_of checked_left) (Typed_ast.type_of checked_right))
+            (Type.equal
+               (Typed_ast.type_of checked_left)
+               (Typed_ast.type_of checked_right))
         then Stdlib.failwith "comparison type mismatch";
         let desc =
           match expression with
           | Ast.Nd_eq _ ->
             Typed_ast.Nd_eq
-              { typ = Ast.Ty_int; left = checked_left; right = checked_right }
+              { typ = Type.Ty_int; left = checked_left; right = checked_right }
           | Ast.Nd_ne _ ->
             Typed_ast.Nd_ne
-              { typ = Ast.Ty_int; left = checked_left; right = checked_right }
+              { typ = Type.Ty_int; left = checked_left; right = checked_right }
           | Ast.Nd_lt _ ->
             Typed_ast.Nd_lt
-              { typ = Ast.Ty_int; left = checked_left; right = checked_right }
+              { typ = Type.Ty_int; left = checked_left; right = checked_right }
           | Ast.Nd_le _ ->
             Typed_ast.Nd_le
-              { typ = Ast.Ty_int; left = checked_left; right = checked_right }
+              { typ = Type.Ty_int; left = checked_left; right = checked_right }
           | Ast.Nd_gt _ ->
             Typed_ast.Nd_gt
-              { typ = Ast.Ty_int; left = checked_left; right = checked_right }
+              { typ = Type.Ty_int; left = checked_left; right = checked_right }
           | Ast.Nd_ge _ ->
             Typed_ast.Nd_ge
-              { typ = Ast.Ty_int; left = checked_left; right = checked_right }
+              { typ = Type.Ty_int; left = checked_left; right = checked_right }
           | _ -> Stdlib.failwith "unreachable"
         in
         desc
@@ -156,7 +153,7 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
         Typed_ast.Stmt_expr { expr = check_expr expression }
       | Ast.Stmt_return { expr = expression } ->
         let checked = check_expr expression in
-        if not (same_type function_def.return_type (Typed_ast.type_of checked))
+        if not (Type.equal function_def.return_type (Typed_ast.type_of checked))
         then Stdlib.failwith "return type mismatch";
         Typed_ast.Stmt_return { expr = checked }
       | Ast.Stmt_if { condition; then_branch; else_branch } ->

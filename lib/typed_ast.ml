@@ -2,79 +2,79 @@ open! Base
 
 type expr =
   | Nd_num of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; value : int
       }
   | Nd_add of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_sub of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_mul of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_div of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_eq of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_ne of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_lt of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_le of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_gt of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_ge of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; left : expr
       ; right : expr
       }
   | Nd_lvar of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; name : string
       ; offset : int
       }
   | Nd_addr of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; operand : expr
       }
   | Nd_deref of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; operand : expr
       }
   | Nd_funcall of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; name : string
       ; args : expr list
       }
   | Nd_assign of
-      { typ : Ast.typ
+      { typ : Type.typ
       ; lhs : expr
       ; rhs : expr
       }
@@ -120,9 +120,9 @@ type stmt =
 
 type function_def =
   { name : string
-  ; params : (string * Ast.typ) list
-  ; return_type : Ast.typ
-  ; locals : (string * Ast.typ) list
+  ; params : (string * Type.typ) list
+  ; return_type : Type.typ
+  ; locals : (string * Type.typ) list
   ; body : stmt list
   ; num_vars : int
   ; stack_size : int

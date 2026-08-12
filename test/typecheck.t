@@ -17,6 +17,9 @@ Type checking
   $ # Unary plus and minus succeed
   $ mayocc 'int main() { return -(-3); }' > /dev/null
 
+  $ # sizeof expressions produce an integer result
+  $ mayocc 'int main() { int *p; return sizeof(p)+sizeof(*p)+sizeof(1); }' > /dev/null
+
   $ # Equality and relational comparisons succeed
   $ mayocc 'int main() { return (1==1)+(1!=2)+(1<2)+(1<=2)+(2>1)+(2>=1); }' > /dev/null
 

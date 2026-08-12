@@ -1,7 +1,3 @@
-type typ =
-  | Ty_int
-  | Ty_ptr of typ
-
 type expr =
   | Nd_num of { value : int }
   | Nd_add of
@@ -50,6 +46,7 @@ type expr =
       }
   | Nd_addr of { operand : expr }
   | Nd_deref of { operand : expr }
+  | Nd_sizeof of { operand : expr }
   | Nd_funcall of
       { name : string
       ; args : expr list
@@ -81,9 +78,9 @@ type stmt =
 
 type function_def =
   { name : string
-  ; params : (string * typ) list
-  ; return_type : typ
-  ; locals : (string * typ) list
+  ; params : (string * Type.typ) list
+  ; return_type : Type.typ
+  ; locals : (string * Type.typ) list
   ; body : stmt list
   ; num_vars : int
   ; stack_size : int
