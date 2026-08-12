@@ -20,6 +20,9 @@ Type checking
   $ # sizeof expressions produce an integer result
   $ mayocc 'int main() { int *p; return sizeof(p)+sizeof(*p)+sizeof(1); }' > /dev/null
 
+  $ # Arrays decay to pointers in ordinary expressions
+  $ mayocc 'int main() { int a[2]; int *p; p=a; return 0; }' > /dev/null
+
   $ # Equality and relational comparisons succeed
   $ mayocc 'int main() { return (1==1)+(1!=2)+(1<2)+(1<=2)+(2>1)+(2>=1); }' > /dev/null
 

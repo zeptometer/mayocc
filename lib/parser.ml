@@ -100,35 +100,46 @@ let parse_function_body
     then Ast.Nd_sizeof { operand = unary () }
     else primary ()
   and primary () =
-    if Tokenizer.consume tok "("
-    then (
-      let node = expr () in
-      Tokenizer.expect tok ")";
-      node)
-    else (
-      match Tokenizer.consume_ident tok with
-      | Some name ->
-        if Tokenizer.consume tok "("
-        then (
-          let args =
-            if Tokenizer.consume tok ")"
-            then []
-            else (
-              let rec loop args =
-                let arg = expr () in
-                if Tokenizer.consume tok ","
-                then loop (arg :: args)
-                else (
-                  Tokenizer.expect tok ")";
-                  List.rev (arg :: args))
-              in
-              loop [])
-          in
-          Ast.Nd_funcall { name; args })
-        else (
-          let offset, _ = find_offset name in
-          Ast.Nd_lvar { name; offset })
-      | None -> Ast.Nd_num { value = Tokenizer.expect_number tok })
+    let base =
+      if Tokenizer.consume tok "("
+      then (
+        let node = expr () in
+        Tokenizer.expect tok ")";
+        node)
+      else (
+        match Tokenizer.consume_ident tok with
+        | Some name ->
+          if Tokenizer.consume tok "("
+          then (
+            let args =
+              if Tokenizer.consume tok ")"
+              then []
+              else (
+                let rec loop args =
+                  let arg = expr () in
+                  if Tokenizer.consume tok ","
+                  then loop (arg :: args)
+                  else (
+                    Tokenizer.expect tok ")";
+                    List.rev (arg :: args))
+                in
+                loop [])
+            in
+            Ast.Nd_funcall { name; args })
+          else (
+            let offset, _ = find_offset name in
+            Ast.Nd_lvar { name; offset })
+        | None -> Ast.Nd_num { value = Tokenizer.expect_number tok })
+    in
+    let rec indexes node =
+      if Tokenizer.consume tok "["
+      then (
+        let index = expr () in
+        Tokenizer.expect tok "]";
+        indexes (Ast.Nd_deref { operand = Ast.Nd_add { left = node; right = index } }))
+      else node
+    in
+    indexes base
   and stmt () =
     if Tokenizer.consume tok "{"
     then (
@@ -200,6 +211,15 @@ let parse_function_body
         pointers Type.Ty_int
       in
       let name = expect_ident () in
+      let rec arrays typ =
+        if Tokenizer.consume tok "["
+        then (
+          let length = Tokenizer.expect_number tok in
+          Tokenizer.expect tok "]";
+          arrays (Type.Ty_array (typ, length)))
+        else typ
+      in
+      let typ = arrays typ in
       Tokenizer.expect tok ";";
       ignore (declare_offset name typ : int);
       locals := (name, typ) :: !locals;

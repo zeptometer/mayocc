@@ -39,11 +39,13 @@ let codegen (functions : Typed_ast.function_def list) : string list =
     match typ with
     | Type.Ty_int -> [ "        movsxd rax, dword ptr [rax]" ]
     | Type.Ty_ptr _ -> [ "        mov rax, qword ptr [rax]" ]
+    | Type.Ty_array _ -> Stdlib.failwith "cannot load an array value"
   in
   let store_code typ =
     match typ with
     | Type.Ty_int -> [ "        mov dword ptr [rax], edi" ]
     | Type.Ty_ptr _ -> [ "        mov qword ptr [rax], rdi" ]
+    | Type.Ty_array _ -> Stdlib.failwith "cannot store an array value"
   in
   let rec gen_lval (node : Typed_ast.expr) =
     match node with
@@ -224,7 +226,8 @@ let codegen (functions : Typed_ast.function_def list) : string list =
         | Type.Ty_int ->
           Printf.sprintf "        mov dword ptr [rbp-%d], %s" offset int_register
         | Type.Ty_ptr _ ->
-          Printf.sprintf "        mov qword ptr [rbp-%d], %s" offset register)
+          Printf.sprintf "        mov qword ptr [rbp-%d], %s" offset register
+        | Type.Ty_array _ -> Stdlib.failwith "array parameters are not supported")
     in
     let body =
       List.concat_map

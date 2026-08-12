@@ -293,6 +293,44 @@ Sizeof
   $ ./tmp
   [4]
 
+Arrays
+  $ # An array reserves space for all of its elements and decays to a pointer.
+  $ mayocc 'int main() { int a[2]; int *p; p=a; *p=42; return *p; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
+
+  $ # sizeof an int array includes the storage for every element.
+  $ mayocc 'int main() { int a[3]; return sizeof(a); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [12]
+
+  $ # Multidimensional arrays multiply the sizes of all dimensions.
+  $ mayocc 'int main() { int a[2][3]; return sizeof(a); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [24]
+
+  $ # Taking an array address produces a pointer-sized value.
+  $ mayocc 'int main() { int a[3]; return sizeof(&a); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [8]
+
+  $ # Direct array subscripting is lowered to pointer addition followed by dereference.
+  $ mayocc 'int main() { int a[2]; a[1]=42; return a[1]; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
+
+  $ # Subscripting accepts an arbitrary integer expression as its index.
+  $ mayocc 'int main() { int a[3]; int *p; p=a; p[1+1]=42; return *(p+2); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
+
+Pointer arithmetic
   $ # Adding one to an int* advances by sizeof(int), which is 4 bytes.
   $ mayocc 'int main() { int a; int b; int *p; a=3; b=5; p=&b; p=p+1; return *p; }' > tmp.s
   $ cc -o tmp tmp.s

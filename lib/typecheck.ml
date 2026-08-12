@@ -25,6 +25,12 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
       | Some typ -> typ
       | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name)
     in
+    let decay_array expression =
+      match Typed_ast.type_of expression with
+      | Type.Ty_array (element_type, _) ->
+        Typed_ast.Nd_addr { typ = Type.Ty_ptr element_type; operand = expression }
+      | _ -> expression
+    in
     let rec check_lvalue = function
       | Ast.Nd_lvar { name; offset } ->
         let typ = find_variable name in
@@ -33,19 +39,25 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
         let checked = check_expr expression in
         (match Typed_ast.type_of checked with
          | Type.Ty_ptr typ -> Typed_ast.Nd_deref { typ; operand = checked }
-         | Type.Ty_int -> Stdlib.failwith "cannot dereference an int")
+         | Type.Ty_int -> Stdlib.failwith "cannot dereference an int"
+         | Type.Ty_array _ -> Stdlib.failwith "cannot dereference an array")
       | _ -> Stdlib.failwith "not an lvalue"
     and check_expr = function
       | Ast.Nd_num { value = n } -> Typed_ast.Nd_num { typ = Type.Ty_int; value = n }
-      | Ast.Nd_lvar _ as expression -> check_lvalue expression
+      | Ast.Nd_lvar _ as expression -> decay_array (check_lvalue expression)
       | Ast.Nd_addr { operand = expression } ->
         let checked = check_lvalue expression in
         Typed_ast.Nd_addr
           { typ = Type.Ty_ptr (Typed_ast.type_of checked); operand = checked }
       | Ast.Nd_deref { operand = expression } ->
-        check_lvalue (Ast.Nd_deref { operand = expression })
+        decay_array (check_lvalue (Ast.Nd_deref { operand = expression }))
       | Ast.Nd_sizeof { operand = expression } ->
-        let checked = check_expr expression in
+        let checked =
+          match expression with
+          | Ast.Nd_lvar _ -> check_lvalue expression
+          | Ast.Nd_deref _ -> check_lvalue expression
+          | _ -> check_expr expression
+        in
         Typed_ast.Nd_num
           { typ = Type.Ty_int; value = Type.size_of (Typed_ast.type_of checked) }
       | Ast.Nd_funcall { name; args } ->
@@ -84,6 +96,7 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
             (match expression with
              | Ast.Nd_sub _ when Type.equal left_type right_type -> Type.Ty_int
              | _ -> Stdlib.failwith "invalid pointer arithmetic")
+          | _ -> Stdlib.failwith "invalid pointer arithmetic"
         in
         let desc =
           match expression with
