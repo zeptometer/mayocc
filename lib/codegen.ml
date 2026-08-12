@@ -29,6 +29,16 @@ let codegen (functions : Typed_ast.function_def list) : string list =
       [ Printf.sprintf "        imul rax, %d" (size_of pointee) ]
     | _ -> []
   in
+  let pointer_difference_code (left : Typed_ast.expr) (right : Typed_ast.expr) =
+    match Typed_ast.type_of left, Typed_ast.type_of right with
+    | Ast.Ty_ptr pointee, Ast.Ty_ptr _ ->
+      [ "        sub rax, rdi"
+      ; Printf.sprintf "        mov rdi, %d" (size_of pointee)
+      ; "        cqo"
+      ; "        idiv rdi"
+      ]
+    | _ -> pointer_offset_code left right @ [ "        sub rax, rdi" ]
+  in
   let load_code typ =
     match typ with
     | Ast.Ty_int -> [ "        movsxd rax, dword ptr [rax]" ]
@@ -102,8 +112,8 @@ let codegen (functions : Typed_ast.function_def list) : string list =
       gen_expr l
       @ gen_expr r
       @ [ "        pop rdi"; "        pop rax" ]
-      @ pointer_offset_code l r
-      @ [ "        sub rax, rdi"; "        push rax" ]
+      @ pointer_difference_code l r
+      @ [ "        push rax" ]
     | Typed_ast.Nd_mul { left = l; right = r; _ } ->
       gen_expr l
       @ gen_expr r

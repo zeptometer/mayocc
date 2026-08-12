@@ -85,7 +85,10 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
           | Ast.Ty_int, Ast.Ty_int -> Ast.Ty_int
           | Ast.Ty_ptr _, Ast.Ty_int -> Typed_ast.type_of checked_left
           | Ast.Ty_int, Ast.Ty_ptr _ -> Typed_ast.type_of checked_right
-          | Ast.Ty_ptr _, Ast.Ty_ptr _ -> Stdlib.failwith "invalid pointer arithmetic"
+          | Ast.Ty_ptr left_type, Ast.Ty_ptr right_type ->
+            (match expression with
+             | Ast.Nd_sub _ when same_type left_type right_type -> Ast.Ty_int
+             | _ -> Stdlib.failwith "invalid pointer arithmetic")
         in
         let desc =
           match expression with

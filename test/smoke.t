@@ -268,6 +268,18 @@ Pointers
   $ ./tmp
   [3]
 
+  $ # Subtracting two int* values returns their distance in int-sized elements.
+  $ mayocc 'int main() { int a; int b; int *p; int *q; p=&a; q=&b; return p-q; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
+  $ # Subtracting int** values divides the byte distance by sizeof(int*), 8.
+  $ mayocc 'int main() { int *p; int *q; return (&p)-(&q); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
   $ # Adding one to an int** advances by sizeof(int*), which is 8 bytes.
   $ mayocc 'int main() { int a; int b; int *p; int *q; int **pp; a=3; b=5; p=&a; q=&b; pp=&q; return **(pp+1); }' > tmp.s
   $ cc -o tmp tmp.s

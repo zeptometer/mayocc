@@ -77,6 +77,9 @@ Type checking
   $ # Pointer and integer subtraction type-checks
   $ mayocc 'int main() { int x; int *p; p=&x; p=p-1; return 0; }' > /dev/null
 
+  $ # Same-type pointer subtraction produces an integer
+  $ mayocc 'int main() { int x; int y; int *p; int *q; p=&x; q=&y; return p-q; }' > /dev/null
+
   $ # The operand of address-of must be an lvalue
   $ mayocc 'int main() { return &1; }' 2>&1
   not an lvalue
@@ -89,6 +92,11 @@ Type checking
 
   $ # Pointers cannot be added to each other
   $ mayocc 'int main() { int x; int *p; p=&x; return p + p; }' 2>&1
+  invalid pointer arithmetic
+  [1]
+
+  $ # Pointer subtraction requires matching pointer types
+  $ mayocc 'int main() { int x; int *p; int **pp; p=&x; pp=&p; return p-pp; }' 2>&1
   invalid pointer arithmetic
   [1]
 
