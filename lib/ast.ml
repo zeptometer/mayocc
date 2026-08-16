@@ -44,6 +44,7 @@ type expr =
       { name : string
       ; offset : int
       }
+  | Nd_gvar of { name : string }
   | Nd_addr of { operand : expr }
   | Nd_deref of { operand : expr }
   | Nd_sizeof of { operand : expr }
@@ -75,6 +76,8 @@ type stmt =
       ; body : stmt
       }
   | Stmt_block of { statements : stmt list }
+
+type global = string * Type.typ
 
 type function_def =
   { name : string

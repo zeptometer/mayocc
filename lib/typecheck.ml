@@ -1,6 +1,8 @@
 open! Base
 
-let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list =
+let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
+  : Typed_ast.function_def list
+  =
   let signatures =
     List.fold
       functions
@@ -10,6 +12,7 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
         then Stdlib.failwith (Printf.sprintf "duplicate function: %s" function_def.name)
         else Map.set map ~key:function_def.name ~data:function_def)
   in
+  let globals = Map.of_alist_exn (module String) globals in
   let check_function (function_def : Ast.function_def) : Typed_ast.function_def =
     let variables =
       List.fold
@@ -23,7 +26,10 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
     let find_variable name =
       match Map.find variables name with
       | Some typ -> typ
-      | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name)
+      | None ->
+        (match Map.find globals name with
+         | Some typ -> typ
+         | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name))
     in
     let decay_array expression =
       match Typed_ast.type_of expression with
@@ -33,8 +39,18 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
     in
     let rec check_lvalue = function
       | Ast.Nd_lvar { name; offset } ->
-        let typ = find_variable name in
-        Typed_ast.Nd_lvar { typ; name; offset }
+        if Map.mem variables name
+        then (
+          let typ = find_variable name in
+          Typed_ast.Nd_lvar { typ; name; offset })
+        else (
+          match Map.find globals name with
+          | Some typ -> Typed_ast.Nd_gvar { typ; name }
+          | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name))
+      | Ast.Nd_gvar { name } ->
+        (match Map.find globals name with
+         | Some typ -> Typed_ast.Nd_gvar { typ; name }
+         | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name))
       | Ast.Nd_deref { operand = expression } ->
         let checked = check_expr expression in
         (match Typed_ast.type_of checked with
@@ -45,6 +61,10 @@ let typecheck (functions : Ast.function_def list) : Typed_ast.function_def list 
     and check_expr = function
       | Ast.Nd_num { value = n } -> Typed_ast.Nd_num { typ = Type.Ty_int; value = n }
       | Ast.Nd_lvar _ as expression -> decay_array (check_lvalue expression)
+      | Ast.Nd_gvar { name } ->
+        (match Map.find globals name with
+         | Some typ -> decay_array (Typed_ast.Nd_gvar { typ; name })
+         | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name))
       | Ast.Nd_addr { operand = expression } ->
         let checked = check_lvalue expression in
         Typed_ast.Nd_addr

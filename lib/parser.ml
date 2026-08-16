@@ -1,6 +1,9 @@
 open! Base
 
-type parse_result = { functions : Ast.function_def list }
+type parse_result =
+  { functions : Ast.function_def list
+  ; globals : Ast.global list
+  }
 
 let parse_type (tok : Tokenizer.token list ref) : Type.typ =
   if not (Tokenizer.consume_int tok) then Stdlib.failwith "int expected";
@@ -14,6 +17,7 @@ let parse_function_body
       (tok : Tokenizer.token list ref)
       (params : (string * Type.typ) list)
       (return_type : Type.typ)
+      (globals : (string, Type.typ, String.comparator_witness) Map.t)
   : Ast.function_def
   =
   let offsets = ref (Map.empty (module String)) in
@@ -29,11 +33,6 @@ let parse_function_body
       next_offset := offset;
       num_vars := !num_vars + 1;
       offset)
-  in
-  let find_offset name =
-    match Map.find !offsets name with
-    | Some (offset, typ) -> offset, typ
-    | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name)
   in
   List.iter params ~f:(fun (name, typ) -> ignore (declare_offset name typ : int));
   let expect_ident () =
@@ -127,8 +126,12 @@ let parse_function_body
             in
             Ast.Nd_funcall { name; args })
           else (
-            let offset, _ = find_offset name in
-            Ast.Nd_lvar { name; offset })
+            match Map.find !offsets name with
+            | Some (offset, _) -> Ast.Nd_lvar { name; offset }
+            | None ->
+              (match Map.find globals name with
+               | Some _ -> Ast.Nd_gvar { name }
+               | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name)))
         | None -> Ast.Nd_num { value = Tokenizer.expect_number tok })
     in
     let rec indexes node =
@@ -264,20 +267,49 @@ let parse_params (tok : Tokenizer.token list ref) : (string * Type.typ) list =
     loop [])
 ;;
 
-let parse_function (tok : Tokenizer.token list ref) : Ast.function_def =
+let parse_function
+      (tok : Tokenizer.token list ref)
+      (globals : (string, Type.typ, String.comparator_witness) Map.t)
+  : Ast.function_def
+  =
   let return_type = parse_type tok in
   let name = parse_ident tok in
   Tokenizer.expect tok "(";
   let params = parse_params tok in
-  let function_def = parse_function_body tok params return_type in
+  let function_def = parse_function_body tok params return_type globals in
   { function_def with name }
 ;;
 
 let parse (tokens : Tokenizer.token list) : parse_result =
   let tok = ref tokens in
   let functions = ref [] in
+  let globals = ref (Map.empty (module String)) in
+  let global_list = ref [] in
+  let parse_global typ name =
+    let rec arrays typ =
+      if Tokenizer.consume tok "["
+      then (
+        let length = Tokenizer.expect_number tok in
+        Tokenizer.expect tok "]";
+        arrays (Type.Ty_array (typ, length)))
+      else typ
+    in
+    let typ = arrays typ in
+    Tokenizer.expect tok ";";
+    if Map.mem !globals name
+    then Stdlib.failwith (Printf.sprintf "duplicate global: %s" name);
+    globals := Map.set !globals ~key:name ~data:typ;
+    global_list := (name, typ) :: !global_list
+  in
   while not (Tokenizer.at_eof tok) do
-    functions := parse_function tok :: !functions
+    let return_type = parse_type tok in
+    let name = parse_ident tok in
+    if Tokenizer.consume tok "("
+    then (
+      let params = parse_params tok in
+      let function_def = parse_function_body tok params return_type !globals in
+      functions := { function_def with name } :: !functions)
+    else parse_global return_type name
   done;
-  { functions = List.rev !functions }
+  { functions = List.rev !functions; globals = List.rev !global_list }
 ;;

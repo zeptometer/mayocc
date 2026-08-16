@@ -386,3 +386,24 @@ Error handling
   int main() { 5+!; }
                  ^ unexpected character: '!'
   [1]
+
+Global variables
+  $ mayocc 'int g; int main() { g=42; return g; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
+
+  $ mayocc 'int g; int get() { return g; } int main() { g=7; return get(); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [7]
+
+  $ mayocc 'int g; int main() { int g; g=3; return g; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ mayocc 'int a[2]; int main() { a[1]=42; return a[1]; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]

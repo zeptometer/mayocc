@@ -60,6 +60,10 @@ type expr =
       ; name : string
       ; offset : int
       }
+  | Nd_gvar of
+      { typ : Type.typ
+      ; name : string
+      }
   | Nd_addr of
       { typ : Type.typ
       ; operand : expr
@@ -92,6 +96,7 @@ let type_of = function
   | Nd_gt { typ; _ }
   | Nd_ge { typ; _ }
   | Nd_lvar { typ; _ }
+  | Nd_gvar { typ; _ }
   | Nd_addr { typ; _ }
   | Nd_deref { typ; _ }
   | Nd_funcall { typ; _ }

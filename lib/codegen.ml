@@ -10,7 +10,9 @@ let cmp_gen (cc : string) : string list =
   ]
 ;;
 
-let codegen (functions : Typed_ast.function_def list) : string list =
+let codegen (globals : Ast.global list) (functions : Typed_ast.function_def list)
+  : string list
+  =
   let label_counter = ref 0 in
   let new_label () =
     let n = !label_counter in
@@ -54,12 +56,19 @@ let codegen (functions : Typed_ast.function_def list) : string list =
       ; Printf.sprintf "        sub rax, %d" offset
       ; "        push rax"
       ]
+    | Typed_ast.Nd_gvar { name; _ } ->
+      [ Printf.sprintf "        lea rax, [rip + %s]" name; "        push rax" ]
     | Typed_ast.Nd_deref { operand = e; _ } -> gen_expr e
     | _ -> Stdlib.failwith "not an lvalue"
   and gen_expr (node : Typed_ast.expr) =
     match node with
     | Typed_ast.Nd_num { value = n; _ } -> [ Printf.sprintf "        push %d" n ]
     | Typed_ast.Nd_lvar _ ->
+      gen_lval node
+      @ [ "        pop rax" ]
+      @ load_code (Typed_ast.type_of node)
+      @ [ "        push rax" ]
+    | Typed_ast.Nd_gvar _ ->
       gen_lval node
       @ [ "        pop rax" ]
       @ load_code (Typed_ast.type_of node)
@@ -240,5 +249,9 @@ let codegen (functions : Typed_ast.function_def list) : string list =
     @ body
     @ [ "        mov rsp, rbp"; "        pop rbp"; "        ret" ]
   in
-  List.concat_map functions ~f:gen_function
+  let global_data =
+    List.map globals ~f:(fun (name, typ) ->
+      Printf.sprintf ".comm %s,%d,%d" name (Type.size_of typ) (min 8 (Type.size_of typ)))
+  in
+  global_data @ List.concat_map functions ~f:gen_function
 ;;
