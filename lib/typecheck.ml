@@ -37,6 +37,20 @@ let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
         Typed_ast.Nd_addr { typ = Type.Ty_ptr element_type; operand = expression }
       | _ -> expression
     in
+    let convert_to typ expression =
+      let actual = Typed_ast.type_of expression in
+      if Type.equal typ actual
+      then expression
+      else if Type.is_integer typ && Type.is_integer actual
+      then Typed_ast.Nd_cast { typ; operand = expression }
+      else Stdlib.failwith "incompatible types"
+    in
+    let promote_integer expression =
+      match Typed_ast.type_of expression with
+      | Type.Ty_char -> convert_to Type.Ty_int expression
+      | Type.Ty_int -> expression
+      | _ -> expression
+    in
     let rec check_lvalue = function
       | Ast.Nd_lvar { name; offset } ->
         if Map.mem variables name
@@ -55,7 +69,7 @@ let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
         let checked = check_expr expression in
         (match Typed_ast.type_of checked with
          | Type.Ty_ptr typ -> Typed_ast.Nd_deref { typ; operand = checked }
-         | Type.Ty_int -> Stdlib.failwith "cannot dereference an int"
+         | Type.Ty_int | Type.Ty_char -> Stdlib.failwith "cannot dereference an int"
          | Type.Ty_array _ -> Stdlib.failwith "cannot dereference an array")
       | _ -> Stdlib.failwith "not an lvalue"
     and check_expr = function
@@ -87,26 +101,30 @@ let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
           | Some called -> called.return_type, Some called.params
           | None -> Type.Ty_int, None
         in
-        (match params with
-         | Some params when not Int.(List.length params = List.length checked_args) ->
-           Stdlib.failwith (Printf.sprintf "wrong number of arguments for %s" name)
-         | Some params ->
-           List.iter2_exn params checked_args ~f:(fun (_, expected) actual ->
-             if not (Type.equal expected (Typed_ast.type_of actual))
-             then Stdlib.failwith (Printf.sprintf "argument type mismatch for %s" name))
-         | None -> ());
+        let checked_args =
+          match params with
+          | None -> checked_args
+          | Some params ->
+            if not Int.(List.length params = List.length checked_args)
+            then Stdlib.failwith (Printf.sprintf "wrong number of arguments for %s" name);
+            List.map2_exn params checked_args ~f:(fun (_, expected) actual ->
+              try convert_to expected actual with
+              | Failure _ ->
+                Stdlib.failwith (Printf.sprintf "argument type mismatch for %s" name))
+        in
         Typed_ast.Nd_funcall { typ = return_type; name; args = checked_args }
       | Ast.Nd_assign { lhs; rhs } ->
         let checked_lhs = check_lvalue lhs in
         let checked_rhs = check_expr rhs in
-        if
-          not (Type.equal (Typed_ast.type_of checked_lhs) (Typed_ast.type_of checked_rhs))
-        then Stdlib.failwith "assignment type mismatch";
+        let checked_rhs =
+          try convert_to (Typed_ast.type_of checked_lhs) checked_rhs with
+          | Failure _ -> Stdlib.failwith "assignment type mismatch"
+        in
         Typed_ast.Nd_assign
           { typ = Typed_ast.type_of checked_lhs; lhs = checked_lhs; rhs = checked_rhs }
       | (Ast.Nd_add { left; right } | Ast.Nd_sub { left; right }) as expression ->
-        let checked_left = check_expr left in
-        let checked_right = check_expr right in
+        let checked_left = promote_integer (check_expr left) in
+        let checked_right = promote_integer (check_expr right) in
         let typ =
           match Typed_ast.type_of checked_left, Typed_ast.type_of checked_right with
           | Type.Ty_int, Type.Ty_int -> Type.Ty_int
@@ -128,8 +146,8 @@ let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
         in
         desc
       | (Ast.Nd_mul { left; right } | Ast.Nd_div { left; right }) as expression ->
-        let checked_left = check_expr left in
-        let checked_right = check_expr right in
+        let checked_left = promote_integer (check_expr left) in
+        let checked_right = promote_integer (check_expr right) in
         (match Typed_ast.type_of checked_left, Typed_ast.type_of checked_right with
          | Type.Ty_int, Type.Ty_int -> ()
          | _ -> Stdlib.failwith "arithmetic requires integers");
@@ -150,8 +168,8 @@ let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
         | Ast.Nd_le { left; right }
         | Ast.Nd_gt { left; right }
         | Ast.Nd_ge { left; right } ) as expression ->
-        let checked_left = check_expr left in
-        let checked_right = check_expr right in
+        let checked_left = promote_integer (check_expr left) in
+        let checked_right = promote_integer (check_expr right) in
         if
           not
             (Type.equal
@@ -186,8 +204,10 @@ let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
         Typed_ast.Stmt_expr { expr = check_expr expression }
       | Ast.Stmt_return { expr = expression } ->
         let checked = check_expr expression in
-        if not (Type.equal function_def.return_type (Typed_ast.type_of checked))
-        then Stdlib.failwith "return type mismatch";
+        let checked =
+          try convert_to function_def.return_type checked with
+          | Failure _ -> Stdlib.failwith "return type mismatch"
+        in
         Typed_ast.Stmt_return { expr = checked }
       | Ast.Stmt_if { condition; then_branch; else_branch } ->
         Typed_ast.Stmt_if

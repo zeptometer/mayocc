@@ -10,6 +10,7 @@ type token =
   | Tok_while of int
   | Tok_for of int
   | Tok_int of int
+  | Tok_char of int
   | Tok_sizeof of int
   | Tok_eof of int
 
@@ -58,6 +59,8 @@ let tokenize (input : string) : token list =
           then Tok_for start
           else if String.(name = "int")
           then Tok_int start
+          else if String.(name = "char")
+          then Tok_char start
           else if String.(name = "sizeof")
           then Tok_sizeof start
           else Tok_ident (name, start)
@@ -108,6 +111,7 @@ let expect_number (tok : token list ref) : int =
   | Tok_while pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_for pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_int pos :: _ -> raise (Error (pos, "number expected"))
+  | Tok_char pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_sizeof pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_ident (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_reserved (_, pos) :: _ -> raise (Error (pos, "number expected"))
@@ -166,6 +170,14 @@ let consume_for (tok : token list ref) : bool =
 let consume_int (tok : token list ref) : bool =
   match !tok with
   | Tok_int _ :: rest ->
+    tok := rest;
+    true
+  | _ -> false
+;;
+
+let consume_char (tok : token list ref) : bool =
+  match !tok with
+  | Tok_char _ :: rest ->
     tok := rest;
     true
   | _ -> false

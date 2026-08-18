@@ -5,6 +5,10 @@ type expr =
       { typ : Type.typ
       ; value : int
       }
+  | Nd_cast of
+      { typ : Type.typ
+      ; operand : expr
+      }
   | Nd_add of
       { typ : Type.typ
       ; left : expr
@@ -85,6 +89,7 @@ type expr =
 
 let type_of = function
   | Nd_num { typ; _ }
+  | Nd_cast { typ; _ }
   | Nd_add { typ; _ }
   | Nd_sub { typ; _ }
   | Nd_mul { typ; _ }

@@ -40,12 +40,14 @@ let codegen (globals : Ast.global list) (functions : Typed_ast.function_def list
   let load_code typ =
     match typ with
     | Type.Ty_int -> [ "        movsxd rax, dword ptr [rax]" ]
+    | Type.Ty_char -> [ "        movsx rax, byte ptr [rax]" ]
     | Type.Ty_ptr _ -> [ "        mov rax, qword ptr [rax]" ]
     | Type.Ty_array _ -> Stdlib.failwith "cannot load an array value"
   in
   let store_code typ =
     match typ with
     | Type.Ty_int -> [ "        mov dword ptr [rax], edi" ]
+    | Type.Ty_char -> [ "        mov byte ptr [rax], dil" ]
     | Type.Ty_ptr _ -> [ "        mov qword ptr [rax], rdi" ]
     | Type.Ty_array _ -> Stdlib.failwith "cannot store an array value"
   in
@@ -63,6 +65,10 @@ let codegen (globals : Ast.global list) (functions : Typed_ast.function_def list
   and gen_expr (node : Typed_ast.expr) =
     match node with
     | Typed_ast.Nd_num { value = n; _ } -> [ Printf.sprintf "        push %d" n ]
+    (* Both int-to-char and char-to-int use the same normalization for signed char. *)
+    | Typed_ast.Nd_cast { operand; _ } ->
+      gen_expr operand
+      @ [ "        pop rax"; "        movsx rax, al"; "        push rax" ]
     | Typed_ast.Nd_lvar _ ->
       gen_lval node
       @ [ "        pop rax" ]
@@ -216,7 +222,13 @@ let codegen (globals : Ast.global list) (functions : Typed_ast.function_def list
     let stack_size = function_def.stack_size in
     let arg_regs = [ "rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9" ] in
     let param_regs =
-      [ "rdi", "edi"; "rsi", "esi"; "rdx", "edx"; "rcx", "ecx"; "r8", "r8d"; "r9", "r9d" ]
+      [ "rdi", "edi", "dil"
+      ; "rsi", "esi", "sil"
+      ; "rdx", "edx", "dl"
+      ; "rcx", "ecx", "cl"
+      ; "r8", "r8d", "r8b"
+      ; "r9", "r9d", "r9b"
+      ]
     in
     if Int.(List.length function_def.params > List.length arg_regs)
     then Stdlib.failwith "too many function parameters";
@@ -230,10 +242,12 @@ let codegen (globals : Ast.global list) (functions : Typed_ast.function_def list
     let params =
       List.mapi parameter_offsets ~f:(fun i offset ->
         let _, typ = List.nth_exn function_def.params i in
-        let register, int_register = List.nth_exn param_regs i in
+        let register, int_register, byte_register = List.nth_exn param_regs i in
         match typ with
         | Type.Ty_int ->
           Printf.sprintf "        mov dword ptr [rbp-%d], %s" offset int_register
+        | Type.Ty_char ->
+          Printf.sprintf "        mov byte ptr [rbp-%d], %s" offset byte_register
         | Type.Ty_ptr _ ->
           Printf.sprintf "        mov qword ptr [rbp-%d], %s" offset register
         | Type.Ty_array _ -> Stdlib.failwith "array parameters are not supported")

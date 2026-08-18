@@ -6,11 +6,17 @@ type parse_result =
   }
 
 let parse_type (tok : Tokenizer.token list ref) : Type.typ =
-  if not (Tokenizer.consume_int tok) then Stdlib.failwith "int expected";
+  let base_type =
+    if Tokenizer.consume_int tok
+    then Type.Ty_int
+    else if Tokenizer.consume_char tok
+    then Type.Ty_char
+    else Stdlib.failwith "type expected"
+  in
   let rec pointers typ =
     if Tokenizer.consume tok "*" then pointers (Type.Ty_ptr typ) else typ
   in
-  pointers Type.Ty_int
+  pointers base_type
 ;;
 
 let parse_function_body
@@ -205,14 +211,12 @@ let parse_function_body
   in
   Tokenizer.expect tok "{";
   let rec declarations () =
-    if Tokenizer.consume_int tok
+    if
+      match !tok with
+      | Tokenizer.Tok_int _ :: _ | Tokenizer.Tok_char _ :: _ -> true
+      | _ -> false
     then (
-      let typ =
-        let rec pointers typ =
-          if Tokenizer.consume tok "*" then pointers (Type.Ty_ptr typ) else typ
-        in
-        pointers Type.Ty_int
-      in
+      let typ = parse_type tok in
       let name = expect_ident () in
       let rec arrays typ =
         if Tokenizer.consume tok "["

@@ -407,3 +407,40 @@ Global variables
   $ cc -o tmp tmp.s
   $ ./tmp
   [42]
+
+Character types
+  $ # A char occupies one byte but can be assigned and read like an integer.
+  $ mayocc 'int main() { char x; x=42; return x; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
+
+  $ # Loading a signed char sign-extends it before integer arithmetic.
+  $ mayocc 'int main() { char x; x=-1; return x+2; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [1]
+
+  $ # Char array elements use one-byte addressing and storage.
+  $ mayocc 'int main() { char x[3]; x[0]=1; x[1]=2; return sizeof(x); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [3]
+
+  $ # A pointer to char loads and stores a single-byte object.
+  $ mayocc 'int main() { char x; char *p; x=41; p=&x; *p=42; return *p; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
+
+  $ # Char parameters and return values cross a function-call boundary.
+  $ mayocc 'char identity(char x) { return x; } int main() { return identity(42); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
+
+  $ # A global char is stored and loaded with its one-byte representation.
+  $ mayocc 'char g; int main() { g=42; return g; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
