@@ -469,3 +469,23 @@ String literals
   $ cc -o tmp tmp.s
   $ ./tmp
   [195]
+
+Comments
+  $ # Line comments are skipped through the end of the line.
+  $ mayocc 'int main() { return 40; // ignored comment
+  > return 42; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [40]
+
+  $ # Block comments are treated as whitespace between tokens.
+  $ mayocc 'int/* ignored */main() { return 42; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [42]
+
+  $ # Comment markers inside string literals are not treated as comments.
+  $ mayocc 'int main() { return "/* not a comment */"[0]; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [47]

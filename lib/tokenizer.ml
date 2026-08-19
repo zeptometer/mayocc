@@ -39,6 +39,22 @@ let tokenize (input : string) : token list =
         let end_ = scan (pos + 1) in
         let value = String.sub input ~pos:(pos + 1) ~len:(end_ - pos - 1) in
         go (end_ + 1) (Tok_string (value, start) :: tokens))
+      else if Char.(c = '/') && pos + 1 < len && Char.(input.[pos + 1] = '/')
+      then (
+        let rec skip_line p =
+          if p >= len || Char.(input.[p] = '\n') then p else skip_line (p + 1)
+        in
+        go (skip_line (pos + 2)) tokens)
+      else if Char.(c = '/') && pos + 1 < len && Char.(input.[pos + 1] = '*')
+      then (
+        let rec find_end p =
+          if p + 1 >= len
+          then raise (Error (pos, "unterminated block comment"))
+          else if Char.(input.[p] = '*' && input.[p + 1] = '/')
+          then p + 2
+          else find_end (p + 1)
+        in
+        go (find_end (pos + 2)) tokens)
       else if String.mem "+-*/();{},&[]" c
       then go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
       else if String.mem "<>!=" c
