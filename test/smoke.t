@@ -444,3 +444,28 @@ Character types
   $ cc -o tmp tmp.s
   $ ./tmp
   [42]
+
+String literals
+  $ # A string literal decays to a pointer to its first character.
+  $ mayocc 'int main() { return "abc"[1]; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [98]
+
+  $ # A string literal includes a trailing null character in its array size.
+  $ mayocc 'int main() { return sizeof("abc"); }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [4]
+
+  $ # A string literal can be assigned to a char pointer and indexed through it.
+  $ mayocc 'int main() { char *p; p="foo"; return p[2]; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [111]
+
+  $ # Each string literal gets its own label in the read-only data section.
+  $ mayocc 'int main() { return "a"[0]+"b"[0]; }' > tmp.s
+  $ cc -o tmp tmp.s
+  $ ./tmp
+  [195]

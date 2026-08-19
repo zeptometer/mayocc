@@ -9,12 +9,12 @@ let compile (input : string) : string =
     try Tokenizer.tokenize input with
     | Tokenizer.Error (pos, msg) -> Stdlib.failwith (format_error input pos msg)
   in
-  let { Parser.functions; globals } =
+  let { Parser.functions; globals; strings } =
     try Parser.parse tokens with
     | Tokenizer.Error (pos, msg) -> Stdlib.failwith (format_error input pos msg)
   in
   let typed_functions = Typecheck.typecheck globals functions in
-  let body = Codegen.codegen globals typed_functions in
+  let body = Codegen.codegen strings globals typed_functions in
   String.concat
     ~sep:"\n"
     ([ ".intel_syntax noprefix"; ".globl main"; "" ]

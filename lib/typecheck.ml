@@ -51,6 +51,9 @@ let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
       | Type.Ty_int -> expression
       | _ -> expression
     in
+    let check_string label length =
+      Typed_ast.Nd_string { typ = Type.Ty_array (Type.Ty_char, length); label }
+    in
     let rec check_lvalue = function
       | Ast.Nd_lvar { name; offset } ->
         if Map.mem variables name
@@ -74,6 +77,7 @@ let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
       | _ -> Stdlib.failwith "not an lvalue"
     and check_expr = function
       | Ast.Nd_num { value = n } -> Typed_ast.Nd_num { typ = Type.Ty_int; value = n }
+      | Ast.Nd_string { label; length } -> decay_array (check_string label length)
       | Ast.Nd_lvar _ as expression -> decay_array (check_lvalue expression)
       | Ast.Nd_gvar { name } ->
         (match Map.find globals name with
@@ -90,6 +94,7 @@ let typecheck (globals : Ast.global list) (functions : Ast.function_def list)
           match expression with
           | Ast.Nd_lvar _ -> check_lvalue expression
           | Ast.Nd_deref _ -> check_lvalue expression
+          | Ast.Nd_string { label; length } -> check_string label length
           | _ -> check_expr expression
         in
         Typed_ast.Nd_num

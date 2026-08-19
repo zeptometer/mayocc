@@ -10,7 +10,10 @@ let cmp_gen (cc : string) : string list =
   ]
 ;;
 
-let codegen (globals : Ast.global list) (functions : Typed_ast.function_def list)
+let codegen
+      (strings : Ast.string_literal list)
+      (globals : Ast.global list)
+      (functions : Typed_ast.function_def list)
   : string list
   =
   let label_counter = ref 0 in
@@ -60,6 +63,8 @@ let codegen (globals : Ast.global list) (functions : Typed_ast.function_def list
       ]
     | Typed_ast.Nd_gvar { name; _ } ->
       [ Printf.sprintf "        lea rax, [rip + %s]" name; "        push rax" ]
+    | Typed_ast.Nd_string { label; _ } ->
+      [ Printf.sprintf "        lea rax, [rip + %s]" label; "        push rax" ]
     | Typed_ast.Nd_deref { operand = e; _ } -> gen_expr e
     | _ -> Stdlib.failwith "not an lvalue"
   and gen_expr (node : Typed_ast.expr) =
@@ -69,6 +74,7 @@ let codegen (globals : Ast.global list) (functions : Typed_ast.function_def list
     | Typed_ast.Nd_cast { operand; _ } ->
       gen_expr operand
       @ [ "        pop rax"; "        movsx rax, al"; "        push rax" ]
+    | Typed_ast.Nd_string _ -> gen_lval node
     | Typed_ast.Nd_lvar _ ->
       gen_lval node
       @ [ "        pop rax" ]
@@ -267,5 +273,17 @@ let codegen (globals : Ast.global list) (functions : Typed_ast.function_def list
     List.map globals ~f:(fun (name, typ) ->
       Printf.sprintf ".comm %s,%d,%d" name (Type.size_of typ) (min 8 (Type.size_of typ)))
   in
-  global_data @ List.concat_map functions ~f:gen_function
+  let string_data =
+    if List.is_empty strings
+    then []
+    else
+      [ ".section .rodata" ]
+      @ List.concat_map strings ~f:(fun { Ast.label; value } ->
+        let bytes =
+          String.to_list value @ [ '\000' ]
+          |> List.map ~f:(fun c -> Int.to_string (Char.to_int c))
+        in
+        [ label ^ ":"; ".byte " ^ String.concat ~sep:", " bytes ])
+  in
+  global_data @ string_data @ [ ".text" ] @ List.concat_map functions ~f:gen_function
 ;;

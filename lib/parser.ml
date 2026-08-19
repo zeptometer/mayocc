@@ -3,7 +3,20 @@ open! Base
 type parse_result =
   { functions : Ast.function_def list
   ; globals : Ast.global list
+  ; strings : Ast.string_literal list
   }
+
+type string_pool =
+  { next : int ref
+  ; literals : Ast.string_literal list ref
+  }
+
+let add_string_to_pool (pool : string_pool) (value : string) : Ast.expr =
+  let label = Printf.sprintf ".L.str%d" !(pool.next) in
+  pool.next := !(pool.next) + 1;
+  pool.literals := { Ast.label; value } :: !(pool.literals);
+  Ast.Nd_string { label; length = String.length value + 1 }
+;;
 
 let parse_type (tok : Tokenizer.token list ref) : Type.typ =
   let base_type =
@@ -24,6 +37,7 @@ let parse_function_body
       (params : (string * Type.typ) list)
       (return_type : Type.typ)
       (globals : (string, Type.typ, String.comparator_witness) Map.t)
+      (string_pool : string_pool)
   : Ast.function_def
   =
   let offsets = ref (Map.empty (module String)) in
@@ -112,33 +126,36 @@ let parse_function_body
         Tokenizer.expect tok ")";
         node)
       else (
-        match Tokenizer.consume_ident tok with
-        | Some name ->
-          if Tokenizer.consume tok "("
-          then (
-            let args =
-              if Tokenizer.consume tok ")"
-              then []
-              else (
-                let rec loop args =
-                  let arg = expr () in
-                  if Tokenizer.consume tok ","
-                  then loop (arg :: args)
-                  else (
-                    Tokenizer.expect tok ")";
-                    List.rev (arg :: args))
-                in
-                loop [])
-            in
-            Ast.Nd_funcall { name; args })
-          else (
-            match Map.find !offsets name with
-            | Some (offset, _) -> Ast.Nd_lvar { name; offset }
-            | None ->
-              (match Map.find globals name with
-               | Some _ -> Ast.Nd_gvar { name }
-               | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name)))
-        | None -> Ast.Nd_num { value = Tokenizer.expect_number tok })
+        match Tokenizer.consume_string tok with
+        | Some value -> add_string_to_pool string_pool value
+        | None ->
+          (match Tokenizer.consume_ident tok with
+           | Some name ->
+             if Tokenizer.consume tok "("
+             then (
+               let args =
+                 if Tokenizer.consume tok ")"
+                 then []
+                 else (
+                   let rec loop args =
+                     let arg = expr () in
+                     if Tokenizer.consume tok ","
+                     then loop (arg :: args)
+                     else (
+                       Tokenizer.expect tok ")";
+                       List.rev (arg :: args))
+                   in
+                   loop [])
+               in
+               Ast.Nd_funcall { name; args })
+             else (
+               match Map.find !offsets name with
+               | Some (offset, _) -> Ast.Nd_lvar { name; offset }
+               | None ->
+                 (match Map.find globals name with
+                  | Some _ -> Ast.Nd_gvar { name }
+                  | None -> Stdlib.failwith (Printf.sprintf "undefined variable: %s" name)))
+           | None -> Ast.Nd_num { value = Tokenizer.expect_number tok }))
     in
     let rec indexes node =
       if Tokenizer.consume tok "["
@@ -274,13 +291,14 @@ let parse_params (tok : Tokenizer.token list ref) : (string * Type.typ) list =
 let parse_function
       (tok : Tokenizer.token list ref)
       (globals : (string, Type.typ, String.comparator_witness) Map.t)
+      (string_pool : string_pool)
   : Ast.function_def
   =
   let return_type = parse_type tok in
   let name = parse_ident tok in
   Tokenizer.expect tok "(";
   let params = parse_params tok in
-  let function_def = parse_function_body tok params return_type globals in
+  let function_def = parse_function_body tok params return_type globals string_pool in
   { function_def with name }
 ;;
 
@@ -289,6 +307,7 @@ let parse (tokens : Tokenizer.token list) : parse_result =
   let functions = ref [] in
   let globals = ref (Map.empty (module String)) in
   let global_list = ref [] in
+  let string_pool = { next = ref 0; literals = ref [] } in
   let parse_global typ name =
     let rec arrays typ =
       if Tokenizer.consume tok "["
@@ -311,9 +330,14 @@ let parse (tokens : Tokenizer.token list) : parse_result =
     if Tokenizer.consume tok "("
     then (
       let params = parse_params tok in
-      let function_def = parse_function_body tok params return_type !globals in
+      let function_def =
+        parse_function_body tok params return_type !globals string_pool
+      in
       functions := { function_def with name } :: !functions)
     else parse_global return_type name
   done;
-  { functions = List.rev !functions; globals = List.rev !global_list }
+  { functions = List.rev !functions
+  ; globals = List.rev !global_list
+  ; strings = List.rev !(string_pool.literals)
+  }
 ;;

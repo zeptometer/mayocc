@@ -1,5 +1,9 @@
 type expr =
   | Nd_num of { value : int }
+  | Nd_string of
+      { label : string
+      ; length : int
+      }
   | Nd_add of
       { left : expr
       ; right : expr
@@ -78,6 +82,11 @@ type stmt =
   | Stmt_block of { statements : stmt list }
 
 type global = string * Type.typ
+
+type string_literal =
+  { label : string
+  ; value : string
+  }
 
 type function_def =
   { name : string

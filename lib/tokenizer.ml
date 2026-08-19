@@ -4,6 +4,7 @@ type token =
   | Tok_reserved of string * int
   | Tok_ident of string * int
   | Tok_num of int * int
+  | Tok_string of string * int
   | Tok_return of int
   | Tok_if of int
   | Tok_else of int
@@ -25,6 +26,19 @@ let tokenize (input : string) : token list =
       let c = input.[pos] in
       if Char.is_whitespace c
       then go (pos + 1) tokens
+      else if Char.(c = '"')
+      then (
+        let start = pos in
+        let rec scan p =
+          if p >= len
+          then raise (Error (start, "unterminated string literal"))
+          else if Char.(input.[p] = '"')
+          then p
+          else scan (p + 1)
+        in
+        let end_ = scan (pos + 1) in
+        let value = String.sub input ~pos:(pos + 1) ~len:(end_ - pos - 1) in
+        go (end_ + 1) (Tok_string (value, start) :: tokens))
       else if String.mem "+-*/();{},&[]" c
       then go (pos + 1) (Tok_reserved (Char.to_string c, pos) :: tokens)
       else if String.mem "<>!=" c
@@ -105,6 +119,7 @@ let expect_number (tok : token list ref) : int =
   | Tok_num (n, _) :: rest ->
     tok := rest;
     n
+  | Tok_string (_, pos) :: _ -> raise (Error (pos, "number expected"))
   | Tok_return pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_if pos :: _ -> raise (Error (pos, "number expected"))
   | Tok_else pos :: _ -> raise (Error (pos, "number expected"))
@@ -124,6 +139,14 @@ let consume_ident (tok : token list ref) : string option =
   | Tok_ident (name, _) :: rest ->
     tok := rest;
     Some name
+  | _ -> None
+;;
+
+let consume_string (tok : token list ref) : string option =
+  match !tok with
+  | Tok_string (value, _) :: rest ->
+    tok := rest;
+    Some value
   | _ -> None
 ;;
 
